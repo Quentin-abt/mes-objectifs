@@ -841,3 +841,28 @@ dialog.sheet.npng-dialog .sheet-inner { padding: 0; }
 /* Barres sous 100 % : gris neutre bien visible (le vert reste réservé aux 100 %) */
 .wd-col-fill.lvl-l0 { background: var(--border-strong); }
 .tr-bar.lvl-l0 { fill: var(--border-strong); stroke: none; }
+
+/* ---------- v3.9 : fond — liseré de couleur + bandeau d'en-tête ---------- */
+/* Liseré de la couleur d'accent tout en haut */
+.topbar { border-top: 3px solid var(--accent); }
+
+/* Bandeau teinté derrière le haut de chaque page : dégradé de la couleur
+   d'accent + fine trame de points, qui se fond dans le fond de page. */
+body { position: relative; isolation: isolate; }
+body::before {
+  content: "";
+  position: absolute; z-index: -1; left: 0; right: 0; top: 0;
+  height: 360px;
+  pointer-events: none;
+  /* Repli (navigateurs sans color-mix) : simple voile de la couleur d'accent */
+  background: linear-gradient(180deg, var(--accent-soft), transparent);
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--accent) 38%, transparent) 1px, transparent 1.6px) 0 0 / 18px 18px,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 11%, var(--bg)) 55%, var(--bg) 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+          mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+}
+:root[data-theme="dark"] body::before { opacity: 1; }
+@media (min-width: 1024px) { body::before { height: 420px; } }
+/* Textes posés sur le bandeau : gris plus foncé pour rester lisibles (contraste ≥ 4,5:1) */
+.day-title .eyebrow, .view-title .eyebrow, .ws-letter { color: var(--text-2); }
