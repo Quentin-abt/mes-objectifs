@@ -206,6 +206,10 @@ const I18N = {
     emptyDesc: 'Sign in to load your goals, or start with the default goals.',
     emptyDescLocal: 'Start with the default goals, or add your own moments with Edit.',
     createDefaults: 'Create default goals', signIn: 'Sign in',
+    weekRateLabel: (n) => `Completion rate · week ${n}`, vsPrevWeek: (d) => `${d} pts vs previous week`, vsPrevWeekPartial: (d) => `${d} pts vs same days last week`, noPrevWeek: 'No data for the previous week',
+    perfectDays: 'Days at 100%', excusedShort: 'Exc.', weekAtGlance: 'The 7 days', trend8: 'Trend · last 8 weeks',
+    weekShort: 'W', weekShortRate: 'Week', upcomingWeek: 'Coming up this week', weekPlanning: 'Planning',
+    stDone: 'Done', stPartial: 'Partial', stMissed: 'Missed', stOff: 'Not scheduled', stOpen: 'Not done',
   },
 
   fr: {
@@ -294,6 +298,10 @@ const I18N = {
     emptyDesc: 'Connectez-vous pour récupérer vos objectifs, ou commencez avec les objectifs par défaut.',
     emptyDescLocal: 'Commencez avec les objectifs par défaut, ou ajoutez vos propres moments avec Modifier.',
     createDefaults: 'Créer les objectifs par défaut', signIn: 'Se connecter',
+    weekRateLabel: (n) => `Taux de réalisation · semaine ${n}`, vsPrevWeek: (d) => `${d} pts vs semaine précédente`, vsPrevWeekPartial: (d) => `${d} pts vs mêmes jours la semaine précédente`, noPrevWeek: 'Pas de données la semaine précédente',
+    perfectDays: 'Jours à 100 %', excusedShort: 'Exc.', weekAtGlance: 'Les 7 jours', trend8: 'Tendance · 8 dernières semaines',
+    weekShort: 'S', weekShortRate: 'Sem.', upcomingWeek: 'À venir cette semaine', weekPlanning: 'Planification',
+    stDone: 'Fait', stPartial: 'Partiel', stMissed: 'Raté', stOff: 'Non prévu', stOpen: 'Pas fait',
   },
 };
 
@@ -337,10 +345,13 @@ const formatLongDate = (s) => capitalize(parseDk(s).toLocaleDateString(t('locale
 /** Nombre formaté (1 décimale max) dans la langue courante. */
 const fmt = (n, digits = 1) => new Intl.NumberFormat(t('locale'), { maximumFractionDigits: digits }).format(n);
 
-/** Total avec unité ; les minutes au-delà d'une heure sont affichées en heures. */
+/** Total avec unité ; les minutes au-delà d'une heure sont affichées « 4 h 30 ». */
 function fmtAmount(v, unit) {
   const u = (unit || '').trim();
-  if (/^(min|mins|minute|minutes)$/i.test(u) && v >= 60) return `${fmt(v / 60)} h`;
+  if (/^(min|mins|minute|minutes)$/i.test(u) && v >= 60) {
+    const m = Math.round(v);
+    return `${Math.floor(m / 60)} h${m % 60 ? ` ${pad(m % 60)}` : ''}`;
+  }
   return `${fmt(v)}${u ? ` ${u}` : ''}`;
 }
 
@@ -1797,7 +1808,7 @@ async function verifyCode(input) {
 }
 
 /* =====================================================================
-   8b. PLANIFICATION : tâches ponctuelles et vue Semaine
+   8b. PLANIFICATION (tâches ponctuelles) et BILAN DE LA SEMAINE
    Les tâches ont leur propre statut (fait / pas fait) et ne comptent
    jamais dans le taux de réalisation des objectifs.
    ===================================================================== */
@@ -1861,51 +1872,133 @@ function isoWeek(day) {
   return 1 + Math.round(((d - w1) / 86400000 - 3 + ((w1.getDay() + 6) % 7)) / 7);
 }
 
-/* ---------- Vue Semaine ---------- */
+/* ---------- Vue Semaine : bilan hebdomadaire ---------- */
+
+/** Niveau de couleur (mêmes paliers que le calendrier) pour un taux 0–1. */
+function rateLevel(r) {
+  if (r == null) return 'none';
+  if (r <= EPS) return 'l0';
+  if (r < 0.25) return 'l1';
+  if (r < 0.5) return 'l2';
+  if (r < 0.75) return 'l3';
+  if (r < 1 - EPS) return 'l4';
+  return 'l5';
+}
+
+/**
+ * Statistiques d'une semaine (lundi → dimanche), jours écoulés seulement,
+ * jours excusés exclus. Mêmes règles que les stats du mois :
+ *  - objectifs quotidiens / jours précis : 1 possibilité par jour prévu ;
+ *  - objectifs « X fois par semaine » : cible = X × jours éligibles / 7.
+ */
+function weekStats(start, until = todayKey()) {
+  const today = until; // jours après « until » traités comme à venir
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  let score = 0, possible = 0, active = 0, excused = 0, perfect = 0;
+  const perDay = days.map((day) => {
+    if (day > today) return { day, future: true };
+    const st = dayStats(day);
+    const exists = state.goals.some((g) => goalExists(g, day));
+    if (st.excused) { if (exists) excused++; return { day, excused: true }; }
+    if (exists) active++;
+    if (st.total) {
+      score += st.score; possible += st.total;
+      if (st.score >= st.total - EPS) perfect++;
+    }
+    return { day, rate: st.total ? st.score / st.total : null, ...st };
+  });
+
+  // Objectifs présents au moins un jour de la semaine (archivés compris s'ils ont compté).
+  const goals = state.goals.filter((g) => days.some((d) => goalExists(g, d)))
+    .sort((a, b) => (a.archived_at ? 1 : 0) - (b.archived_at ? 1 : 0)
+      || (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
+  const perGoal = goals.map((g) => {
+    let gs = 0, gp = 0, eligible = 0, doneCount = 0, total = 0, plannedDays = 0;
+    const cells = days.map((day) => {
+      const exists = goalExists(g, day);
+      const scheduled = exists && (isWeekly(g) || scheduledWeekday(g, day));
+      if (scheduled && !isExcused(day)) plannedDays++;
+      if (!scheduled) return 'off';
+      if (isExcused(day)) return 'excused';
+      if (day > today) return 'future';
+      const f = fracOf(g, day);
+      if (isNumber(g)) total += valueOf(g, day);
+      if (isWeekly(g)) { eligible++; doneCount += f; return f >= 1 - EPS ? 'done' : f > EPS ? 'partial' : 'open'; }
+      gs += f; gp++;
+      return f >= 1 - EPS ? 'done' : f > EPS ? 'partial' : 'missed';
+    });
+    if (isWeekly(g)) {
+      const target = g.fois_semaine * (eligible / 7);
+      gs = Math.min(doneCount, target); gp = target;
+      score += gs; possible += target;
+    }
+    // Cible chiffrée de la semaine : cible × jours prévus (ou × X pour un hebdomadaire).
+    const weekTarget = isNumber(g) ? g.cible * (isWeekly(g) ? g.fois_semaine : plannedDays) : null;
+    return { g, cells, rate: gp > EPS ? gs / gp : null, doneCount, total, weekTarget };
+  });
+
+  return { days: perDay, score, possible, rate: possible > EPS ? score / possible : null, active, excused, perfect, perGoal };
+}
+
+/** Durée lisible : « 4 h 30 » pour des minutes, sinon valeur + unité. */
+const fmtWeekAmount = (v, unit) => fmtAmount(v, unit);
+
+/** Mini graphique (SVG fait main) : taux des 8 dernières semaines, couleurs du calendrier. */
+function trendChart(weeks) {
+  const W = 320, H = 124, L = 36, R = 6, T = 10, B = 20;
+  const slot = (W - L - R) / weeks.length;
+  const bw = Math.min(22, slot * 0.58);
+  const sy = (v) => T + (H - T - B) * (1 - v);
+  let g = [0, 0.5, 1].map((v) => `<line class="tr-grid" x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/><text class="tr-label" x="${L - 6}" y="${sy(v) + 3}" text-anchor="end">${v * 100}%</text>`).join('');
+  weeks.forEach((w, i) => {
+    const x = L + slot * i + (slot - bw) / 2;
+    if (w.rate != null) {
+      const y = sy(w.rate);
+      g += `<rect class="tr-bar lvl-${rateLevel(w.rate)} ${w.current ? 'current' : ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, sy(0) - y).toFixed(1)}" rx="2"><title>${esc(w.title)} · ${Math.round(w.rate * 100)}%</title></rect>`;
+    } else {
+      g += `<rect class="tr-bar empty" x="${x.toFixed(1)}" y="${sy(0) - 1.5}" width="${bw.toFixed(1)}" height="1.5"/>`;
+    }
+    g += `<text class="tr-label ${w.current ? 'strong' : ''}" x="${(x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle">${esc(w.label)}</text>`;
+  });
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('trend8')}">${g}</svg>`;
+}
+
+/** Section « À venir » : tâches des jours restants de la semaine, ajout rapide. */
+function renderUpcoming(start, onlyFuture) {
+  const today = todayKey();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => !onlyFuture || d >= today);
+  if (!days.length) return '';
+  const rows = days.map((day) => {
+    const tasks = tasksOf(day);
+    const dow = capitalize(parseDk(day).toLocaleDateString(t('locale'), { weekday: 'short', day: 'numeric' }));
+    return `<div class="up-day ${day === today ? 'today' : ''}">
+      <button class="up-date" data-action="go-day" data-day="${day}">${esc(dow)}</button>
+      <div class="up-body">
+        ${tasks.length ? `<ul class="tasks compact">${tasks.map((x) => taskRow(x)).join('')}</ul>` : ''}
+        ${ui.addingTaskDay === day
+          ? `<form class="up-form" data-form="add-task" data-day="${day}">
+              <input class="input" name="titre" placeholder="${t('taskPlaceholder')}" maxlength="120" autocomplete="off" enterkeyhint="done">
+              <input class="input time" name="heure" type="time" aria-label="${t('time')}">
+              <button class="btn btn-sm">${t('addTask')}</button>
+            </form>`
+          : `<button class="add-btn sm" data-action="wk-add-task" data-day="${day}">${ICON.plus}${t('addTaskShort')}</button>`}
+      </div>
+    </div>`;
+  }).join('');
+  return `<h3 class="section-title">${onlyFuture ? t('upcomingWeek') : t('weekPlanning')}</h3>
+    <div class="card list upcoming">${rows}</div>`;
+}
+
 function renderWeek() {
   const start = weekStart(ui.day);
   const end = addDays(start, 6);
   const today = todayKey();
+  const curStart = weekStart(today);
   const fmtShort = (s) => parseDk(s).toLocaleDateString(t('locale'), { day: 'numeric', month: 'short' });
-  const isCurrent = start === weekStart(today);
+  const isCurrent = start === curStart;
+  const futureWeek = start > today;
 
-  const cols = [];
-  for (let i = 0; i < 7; i++) {
-    const day = addDays(start, i);
-    const future = day > today;
-    const st = dayStats(day);
-    const rate = st.excused ? t('excused') : future ? (st.total ? t('plannedDay') : '') : st.total ? `${Math.round((st.score / st.total) * 100)}%` : '';
-    const goals = state.goals.filter((g) => !g.archived_at && goalVisibleOn(g, day))
-      .sort((a, b) => (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
-    const goalRows = goals.map((g) => {
-      const done = fracOf(g, day) >= 1 - EPS;
-      const extra = isNumber(g) && !future ? ` <span class="faint tnum">${fmt(valueOf(g, day))}/${fmt(g.cible)}</span>` : '';
-      return `<li class="wk-goal ${done ? 'done' : ''}">
-        <button data-action="toggle-day" data-id="${g.id}" data-day="${day}" ${future ? 'disabled' : ''} role="checkbox" aria-checked="${done}">
-          <span class="box">${ICON.check}</span><span class="wk-name">${esc(g.nom)}${extra}</span>
-        </button></li>`;
-    }).join('');
-    const tasks = tasksOf(day);
-    const note = dayInfo(day)?.note;
-    cols.push(`<div class="wk-day ${day === today ? 'today' : ''} ${future ? 'future' : ''} ${st.excused ? 'excused' : ''}">
-      <button class="wk-head" data-action="go-day" data-day="${day}">
-        <span class="wk-dow">${t('dayShort')[i]}</span>
-        <span class="wk-date tnum">${parseDk(day).getDate()}</span>
-        <span class="wk-rate tnum">${rate}</span>
-      </button>
-      ${tasks.length ? `<ul class="tasks compact">${tasks.map((x) => taskRow(x, true)).join('')}</ul>` : ''}
-      ${ui.addingTaskDay === day
-        ? `<form class="wk-task-form" data-form="add-task" data-day="${day}">
-            <input class="input" name="titre" placeholder="${t('taskPlaceholder')}" maxlength="120" autocomplete="off" enterkeyhint="done">
-            <div class="wk-task-row"><input class="input time" name="heure" type="time" aria-label="${t('time')}"><button class="btn btn-sm">${t('addTask')}</button></div>
-          </form>`
-        : `<button class="add-btn sm" data-action="wk-add-task" data-day="${day}">${ICON.plus}${t('addTaskShort')}</button>`}
-      ${goalRows ? `<ul class="wk-goals">${goalRows}</ul>` : ''}
-      ${note ? `<div class="wk-note">${esc(note)}</div>` : ''}
-    </div>`);
-  }
-
-  $('#view-week').innerHTML = `
+  const head = `
     <div class="view-head">
       <button class="icon-btn" data-action="prev-week" aria-label="‹">${ICON.left}</button>
       <div class="view-title">
@@ -1913,10 +2006,110 @@ function renderWeek() {
         <h2>${fmtShort(start)} – ${fmtShort(end)}</h2>
       </div>
       <button class="icon-btn" data-action="next-week" aria-label="›">${ICON.right}</button>
-    </div>
-    <div class="wk-grid">${cols.join('')}</div>`;
+    </div>`;
 
-  if (ui.addingTaskDay) $('.wk-task-form input')?.focus();
+  // Semaine future : seulement la planification.
+  if (futureWeek) {
+    $('#view-week').innerHTML = `${head}<div class="wk-report single"><div class="wk-b">${renderUpcoming(start, false)}</div></div>`;
+    focusTaskForm();
+    return;
+  }
+
+  const ws = weekStats(start);
+  // Semaine en cours : comparaison avec les MÊMES jours de la semaine précédente.
+  const partial = start === curStart;
+  const prev = partial ? weekStats(addDays(start, -7), addDays(today, -7)) : weekStats(addDays(start, -7));
+  const s = streaks();
+
+  // En-tête : taux + comparaison + chiffres clés
+  let delta = `<span class="muted">${t('noPrevWeek')}</span>`;
+  if (ws.rate != null && prev.rate != null) {
+    const dlt = Math.round((ws.rate - prev.rate) * 100);
+    const sign = dlt > 0 ? '+' : dlt < 0 ? '−' : '±';
+    delta = `<span class="delta ${dlt > 0 ? 'up' : dlt < 0 ? 'down' : ''}">${t(partial ? 'vsPrevWeekPartial' : 'vsPrevWeek', `${sign}${Math.abs(dlt)}`)}</span>`;
+  }
+  const summary = `<div class="card">
+    ${ws.rate == null ? `<div class="metric-empty muted">${t('noData')}</div>` : `
+    <div class="metric">
+      <div class="metric-text">
+        <div class="label">${t('weekRateLabel', isoWeek(start))}</div>
+        <div class="metric-val tnum">${Math.round(ws.rate * 100)}<small>%</small></div>
+        <div class="small">${delta}</div>
+      </div>
+      ${ring(ws.rate * 100, 96, 6)}
+    </div>`}
+    <div class="kpis four">
+      <div><div class="label">${t('perfectDays')}</div><div class="kpi tnum">${ws.perfect}</div></div>
+      <div><div class="label">${t('activeDays')}</div><div class="kpi tnum">${ws.active}</div></div>
+      <div><div class="label">${t('excusedDays')}</div><div class="kpi tnum">${ws.excused}</div></div>
+      <div><div class="label">${t('currentStreak')}</div><div class="kpi tnum">${t('days', s.current)}</div></div>
+    </div>
+  </div>`;
+
+  // Les 7 jours en un coup d'œil
+  const dayCols = ws.days.map((d, i) => {
+    const lvl = d.future ? 'future' : d.excused ? 'excused' : d.rate == null ? 'none' : rateLevel(d.rate);
+    const pct = d.future ? '' : d.excused ? t('excusedShort') : d.rate == null ? '—' : `${Math.round(d.rate * 100)}%`;
+    const h = d.rate == null || d.future || d.excused ? 100 : Math.max(4, Math.round(d.rate * 100));
+    const label = `${formatLongDate(d.day)} — ${pct || t('future')}`;
+    return `<button class="wd-col ${d.day === today ? 'today' : ''}" data-action="go-day" data-day="${d.day}" aria-label="${esc(label)}">
+      <span class="wd-col-track"><span class="wd-col-fill lvl-${lvl}" style="height:${h}%"></span></span>
+      <span class="wd-col-pct tnum">${pct}</span>
+      <span class="wd-col-day">${t('dayShort')[i]} <span class="tnum">${parseDk(d.day).getDate()}</span></span>
+    </button>`;
+  }).join('');
+
+  // Par objectif
+  const cellTitle = { done: t('stDone'), partial: t('stPartial'), missed: t('stMissed'), excused: t('excused'), off: t('stOff'), future: t('future'), open: t('stOpen') };
+  const goalRows = ws.perGoal.map(({ g, cells, rate, doneCount, total, weekTarget }) => {
+    const extras = [];
+    if (isWeekly(g)) extras.push(`<span class="tnum">${fmt(doneCount)}/${g.fois_semaine}</span>`);
+    if (isNumber(g)) extras.push(`<span class="tnum">${fmtWeekAmount(total, g.unite)} / ${fmtWeekAmount(weekTarget, g.unite)}</span>`);
+    return `<div class="wg-row ${g.archived_at ? 'archived' : ''}">
+      <div class="wg-name">${esc(g.nom)}${g.archived_at ? ` <span class="badge">${t('archived')}</span>` : ''}
+        ${extras.length ? `<div class="muted small">${extras.join(' · ')}</div>` : ''}</div>
+      <div class="wg-cells">${cells.map((c, i) => `<span class="wg-cell c-${c}" title="${t('dayShort')[i]} · ${cellTitle[c]}"></span>`).join('')}</div>
+      <div class="wg-rate tnum">${rate == null ? '—' : `${Math.round(rate * 100)}%`}</div>
+    </div>`;
+  }).join('');
+
+  // Tendance : 8 dernières semaines (jusqu'à la semaine affichée)
+  const weeks = [];
+  for (let i = 7; i >= 0; i--) {
+    const st = addDays(start, -7 * i);
+    weeks.push({ rate: weekStats(st).rate, label: `${t('weekShort')}${isoWeek(st)}`, title: t('weekNo', isoWeek(st)), current: i === 0 });
+  }
+
+  $('#view-week').innerHTML = `${head}
+    <div class="wk-report">
+      <div class="wk-a">
+        ${summary}
+        <h3 class="section-title">${t('weekAtGlance')}</h3>
+        <div class="card"><div class="wd-cols">${dayCols}</div></div>
+        <h3 class="section-title">${t('trend8')}</h3>
+        <div class="card">${trendChart(weeks)}</div>
+      </div>
+      <div class="wk-b">
+        <h3 class="section-title first">${t('perGoal')}</h3>
+        <div class="card list">
+          ${goalRows ? `<div class="wg-row head"><span></span><div class="wg-cells">${t('dayLetters').map((l) => `<span class="wg-head">${l}</span>`).join('')}</div><span class="wg-rate label">${t('weekShortRate')}</span></div>${goalRows}` : `<p class="muted small">${t('noData')}</p>`}
+        </div>
+        <div class="wg-legend">
+          <span><i class="wg-cell c-done"></i>${t('stDone')}</span>
+          <span><i class="wg-cell c-partial"></i>${t('stPartial')}</span>
+          <span><i class="wg-cell c-missed"></i>${t('stMissed')}</span>
+          <span><i class="wg-cell c-excused"></i>${t('excused')}</span>
+          <span><i class="wg-cell c-off"></i>${t('stOff')}</span>
+        </div>
+        ${end >= today ? renderUpcoming(start, true) : ''}
+      </div>
+    </div>`;
+  focusTaskForm();
+}
+
+/** Donne le focus au champ « tâche » qui vient d'être ouvert dans la vue Semaine. */
+function focusTaskForm() {
+  if (ui.addingTaskDay) $('#view-week .up-form input[name=titre]')?.focus();
 }
 
 /* =====================================================================
@@ -1999,7 +2192,6 @@ document.addEventListener('click', async (e) => {
     case 'tab': setTab(btn.dataset.tab); break;
 
     // Planification
-    case 'toggle-day': toggleCheck(id, btn.dataset.day); break;
     case 'task-toggle': toggleTask(id); break;
     case 'task-delete': deleteTask(id); break;
     case 'wk-add-task': ui.addingTaskDay = btn.dataset.day; render(); break;

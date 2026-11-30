@@ -16,7 +16,8 @@ Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée su
 - Jour excusé : exclu de toutes les statistiques, neutre pour les séries.
 - « Jours actifs » = jours où au moins un objectif existait (hors jours excusés).
 
-- **Planification** : navigation vers les jours, semaines et mois à venir ; **vue Semaine** (7 colonnes sur PC, liste sur mobile) ; **tâches ponctuelles** avec heure facultative (statut fait / pas fait, hors taux de réalisation) ; note sur n'importe quel jour. Les jours à venir ne se cochent pas et ne comptent pas dans les stats.
+- **Bilan de la semaine** : taux de la semaine (anneau) et écart avec la semaine précédente (mêmes jours pour la semaine en cours), jours à 100 %, jours actifs, jours excusés, série actuelle ; les 7 jours en barres aux couleurs du calendrier (clic = ouvrir le jour) ; par objectif, 7 cases fait / partiel / raté / excusé / non prévu, compteur des objectifs hebdomadaires et total des objectifs chiffrés (ex : 4 h 30 / 7 h) ; tendance des 8 dernières semaines.
+- **Planification** : navigation vers les jours et semaines à venir ; tâches ponctuelles avec heure facultative (statut fait / pas fait, hors taux de réalisation), ajoutées depuis la vue Jour ou la section « À venir cette semaine » ; note sur n'importe quel jour. Les jours à venir ne se cochent pas et ne comptent pas dans les stats.
 
 ## ⚠️ Mise à jour de la base (à faire AVANT de fusionner)
 
