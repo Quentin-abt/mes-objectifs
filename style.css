@@ -678,3 +678,13 @@ textarea.note { min-height: 180px; }
   .day-side > .block:first-child { margin-top: 22px; }
   textarea.note { min-height: 260px; }
 }
+
+/* ---------- v3.5 : mes phrases ---------- */
+.quote-actions { display: inline-flex; gap: 2px; margin: -6px -8px -6px 0; }
+.quote-head .quote-actions .icon-btn { margin: 0; }
+.quote-card.empty { border-left-color: var(--border-strong); }
+.quote-card.empty .btn { margin-top: 4px; }
+.quote-add { margin: 14px 0 8px; }
+.quote-list { display: grid; gap: 8px; margin-top: 12px; max-height: 50vh; overflow-y: auto; }
+.quote-row { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; align-items: start; }
+.quote-row textarea.input { min-height: 44px; resize: vertical; font-size: .92rem; }

@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.5.0';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -209,38 +209,12 @@ const I18N = {
     emptyDescLocal: 'Start with the default goals, or add your own moments with Edit.',
     createDefaults: 'Create default goals', signIn: 'Sign in',
     quoteTitle: 'Thought of the day', quoteNext: 'Another one',
-    quotes: [
-      'Small steps every day, a long way every year.',
-      'Consistency beats intensity.',
-      'You don’t need motivation, you need consistency.',
-      'Do it even when you don’t feel like it. Especially then.',
-      'One missed day is not a missed week.',
-      'What you do every day matters more than what you do once in a while.',
-      'Start small. Stay consistent. Improve.',
-      'Motivation gets you started, habit keeps you going.',
-      'Every box you check is a promise kept to yourself.',
-      'The best time to start was yesterday. The next best time is now.',
-      'Not perfect, but present.',
-      'Win the morning and the day will follow.',
-      'Consistency turns the ordinary into the extraordinary.',
-      'Don’t break the chain.',
-      'Do today what your future self will thank you for.',
-      'Progress means doing a little better than yesterday.',
-      'Results follow habits.',
-      'Focus on the process, the results will come.',
-      'Ten minutes is always better than zero.',
-      'Your future is built in today’s small decisions.',
-      'Today’s effort is tomorrow’s strength.',
-      'Be stronger than your excuses.',
-      'One habit at a time.',
-      'Today’s struggle is tomorrow’s habit.',
-      'Nothing changes if nothing changes.',
-      'You will never regret having done it.',
-      'After a slip, simply get back to the plan.',
-      'Progress, not perfection.',
-      'Every day is a new chance to stay on track.',
-      'Keep it simple, do it often.',
-    ],
+    myQuotes: 'My quotes', manageQuotes: 'Manage my quotes', editQuotes: 'Edit my quotes',
+    quotesDesc: 'One of your quotes is shown each day in the Day view, the same on all your devices.',
+    quotePlaceholder: 'New quote…', addQuote: 'Add', noQuotes: 'No quotes yet.',
+    quotesCount: (n) => `${n} quote${n === 1 ? '' : 's'}`,
+    emptyQuoteCard: 'Add your own motivating quotes: one will be shown here every day.', addMyQuotes: 'Add my quotes',
+    confirmDeleteQuote: 'Delete this quote?', quoteText: 'Quote',
     weekRateLabel: (n) => `Completion rate · week ${n}`, vsPrevWeek: (d) => `${d} pts vs previous week`, vsPrevWeekPartial: (d) => `${d} pts vs same days last week`, noPrevWeek: 'No data for the previous week',
     perfectDays: 'Days at 100%', excusedShort: 'Exc.', weekAtGlance: 'The 7 days', trend8: 'Trend · last 8 weeks',
     weekShort: 'W', weekShortRate: 'Week', upcomingWeek: 'Coming up this week', weekPlanning: 'Planning',
@@ -334,38 +308,12 @@ const I18N = {
     emptyDescLocal: 'Commencez avec les objectifs par défaut, ou ajoutez vos propres moments avec Modifier.',
     createDefaults: 'Créer les objectifs par défaut', signIn: 'Se connecter',
     quoteTitle: 'Phrase du jour', quoteNext: 'Une autre',
-    quotes: [
-      'Petit pas chaque jour, grand chemin chaque année.',
-      'La régularité bat l’intensité.',
-      'Tu n’as pas besoin d’être motivé, tu as besoin d’être régulier.',
-      'Fais-le même sans envie. Surtout sans envie.',
-      'Un jour raté n’est pas une semaine ratée.',
-      'Ce que tu fais chaque jour compte plus que ce que tu fais de temps en temps.',
-      'Commence petit. Reste constant. Progresse.',
-      'La motivation te fait démarrer, l’habitude te fait continuer.',
-      'Chaque case cochée est une promesse tenue envers toi-même.',
-      'Le meilleur moment pour commencer, c’était hier. Le deuxième meilleur, c’est maintenant.',
-      'Pas parfait, mais présent.',
-      'Gagne ta matinée, la journée suivra.',
-      'La constance transforme l’ordinaire en extraordinaire.',
-      'Ne casse pas la chaîne.',
-      'Fais aujourd’hui ce que ton futur toi te remerciera d’avoir fait.',
-      'Progresser, c’est faire un peu mieux qu’hier.',
-      'Les résultats suivent les habitudes.',
-      'Concentre-toi sur le processus, les résultats viendront.',
-      'Dix minutes valent toujours mieux que zéro.',
-      'Ton avenir se construit dans les petites décisions du jour.',
-      'L’effort d’aujourd’hui est la force de demain.',
-      'Sois plus fort que tes excuses.',
-      'Une habitude à la fois.',
-      'La difficulté d’aujourd’hui est l’habitude de demain.',
-      'Rien ne change si tu ne changes rien.',
-      'Tu ne regretteras jamais de l’avoir fait.',
-      'Après un écart, reviens simplement au plan.',
-      'Le progrès, pas la perfection.',
-      'Chaque jour est une nouvelle chance de tenir le cap.',
-      'Fais simple, fais souvent.',
-    ],
+    myQuotes: 'Mes phrases', manageQuotes: 'Gérer mes phrases', editQuotes: 'Modifier mes phrases',
+    quotesDesc: 'Chaque jour, une de vos phrases s’affiche dans la vue Jour (la même sur tous vos appareils).',
+    quotePlaceholder: 'Nouvelle phrase…', addQuote: 'Ajouter', noQuotes: 'Aucune phrase pour l’instant.',
+    quotesCount: (n) => `${n} phrase${n > 1 ? 's' : ''}`,
+    emptyQuoteCard: 'Ajoutez vos propres phrases motivantes : une s’affichera ici chaque jour.', addMyQuotes: 'Ajouter mes phrases',
+    confirmDeleteQuote: 'Supprimer cette phrase ?', quoteText: 'Phrase',
     weekRateLabel: (n) => `Taux de réalisation · semaine ${n}`, vsPrevWeek: (d) => `${d} pts vs semaine précédente`, vsPrevWeekPartial: (d) => `${d} pts vs mêmes jours la semaine précédente`, noPrevWeek: 'Pas de données la semaine précédente',
     perfectDays: 'Jours à 100 %', excusedShort: 'Exc.', weekAtGlance: 'Les 7 jours', trend8: 'Tendance · 8 dernières semaines',
     weekShort: 'S', weekShortRate: 'Sem.', upcomingWeek: 'À venir cette semaine', weekPlanning: 'Planification',
@@ -436,6 +384,7 @@ function fmtAmount(v, unit) {
      checks:  { "AAAA-MM-JJ": { goalId: true | valeur } }
      days:    { "AAAA-MM-JJ": { excuse, raison, note } }
      tasks:   [{ id, date, titre, heure, done, ordre, created_at }]
+     phrases: [{ id, texte, ordre, created_at }]   (phrases motivantes)
      outbox:  { clé: { table, kind, row, t } }      (modifs pas encore envoyées)
      meta:    { ownerId, pristine, lastSync, welcomeDone }
    }
@@ -443,7 +392,7 @@ function fmtAmount(v, unit) {
 function emptyState() {
   return {
     moments: [], goals: [], checks: {}, days: {}, outbox: {},
-    tasks: [],
+    tasks: [], phrases: [],
     meta: { ownerId: null, pristine: true, lastSync: null, welcomeDone: false },
   };
 }
@@ -471,9 +420,10 @@ function loadState() {
       st.goals = (st.goals || []).map(normGoal);
       st.days ||= {};
       st.tasks ||= [];
+      st.phrases ||= [];
       // Module Sport retiré : on efface ses anciennes données locales et opérations en attente.
       for (const k of ['workout_types', 'exercises', 'workouts', 'workout_sets']) delete st[k];
-      for (const [key, op] of Object.entries(st.outbox || {})) if (!['moments', 'goals', 'checks', 'days', 'tasks'].includes(op.table)) delete st.outbox[key];
+      for (const [key, op] of Object.entries(st.outbox || {})) if (!['moments', 'goals', 'checks', 'days', 'tasks', 'phrases'].includes(op.table)) delete st.outbox[key];
       return st;
     }
   } catch (e) { console.warn('Lecture du stockage local impossible', e); }
@@ -950,6 +900,9 @@ let syncing = false;
 let syncAgain = false;
 let syncStatus = { kind: 'local', key: 'stLocal', detail: '' };
 let syncTimer = null;
+/** Tables facultatives absentes côté serveur lors de la dernière synchro (script SQL pas encore lancé). */
+let syncSkipped = new Set();
+const pendingCount = () => Object.values(state.outbox).filter((op) => !syncSkipped.has(op.table)).length;
 
 const syncLabel = () => t(syncStatus.key) + (syncStatus.detail ? ` : ${syncStatus.detail}` : '');
 
@@ -1001,22 +954,30 @@ const SYNC_TABLES = [
   { name: 'checks', cols: ['date', 'goal_id', 'checked', 'valeur'], conflict: 'user_id,date,goal_id' },
   { name: 'days', cols: ['date', 'excuse', 'raison', 'note'], conflict: 'user_id,date' },
   { name: 'tasks', cols: ['id', 'date', 'titre', 'heure', 'done', 'ordre', 'created_at'] },
+  // « optional » : si la table n'existe pas encore (script SQL v5 pas lancé), le reste se
+  // synchronise normalement et les phrases attendent sur l'appareil.
+  { name: 'phrases', cols: ['id', 'texte', 'ordre', 'created_at'], optional: true },
 ];
 const TABLE = Object.fromEntries(SYNC_TABLES.map((x) => [x.name, x]));
 /** Tables simples (listes d'objets avec id) gérées génériquement. */
-const LIST_TABLES = ['tasks'];
+const LIST_TABLES = ['tasks', 'phrases'];
 /** Ordre des suppressions (enfants avant parents). */
-const DELETE_ORDER = ['tasks', 'moments'];
+const DELETE_ORDER = ['tasks', 'phrases', 'moments'];
 
 async function pullRemote() {
   const order = { checks: ['date', 'goal_id'], days: ['date'] };
-  const entries = await Promise.all(SYNC_TABLES.map(async ({ name }) => {
-    const rows = await fetchAll(name, (q) => {
-      let x = name === 'checks' ? q.eq('checked', true) : q;
-      for (const col of order[name] || ['id']) x = x.order(col);
-      return x;
-    });
-    return [name, rows];
+  const entries = await Promise.all(SYNC_TABLES.map(async ({ name, optional }) => {
+    try {
+      const rows = await fetchAll(name, (q) => {
+        let x = name === 'checks' ? q.eq('checked', true) : q;
+        for (const col of order[name] || ['id']) x = x.order(col);
+        return x;
+      });
+      return [name, rows];
+    } catch (e) {
+      if (optional && isSchemaError(e)) return [name, null]; // table pas encore créée
+      throw e;
+    }
   }));
   return Object.fromEntries(entries);
 }
@@ -1032,7 +993,8 @@ function applyRemote(r) {
   for (const c of r.checks) setCheckLocal(c.date, c.goal_id, true, c.valeur);
   state.days = {};
   for (const d of r.days) setDayLocal(d.date, d);
-  for (const name of LIST_TABLES) state[name] = (r[name] || []).map(stripUser);
+  // null = table indisponible côté serveur : on garde les données locales.
+  for (const name of LIST_TABLES) if (r[name] !== null) state[name] = (r[name] || []).map(stripUser);
   Object.values(state.outbox).forEach(applyOp);
 }
 
@@ -1076,15 +1038,25 @@ async function flushOutbox() {
   const uid = session.user.id;
   const pick = (table, kind) => entries.filter(([, op]) => op.table === table && op.kind === kind);
 
-  for (const { name } of SYNC_TABLES) await sendBatch(name, pick(name, 'upsert').map(([, op]) => toRow(op, uid)));
+  const skipped = new Set(); // tables facultatives pas encore créées : leurs opérations restent en attente
+  syncSkipped = skipped;
+  const guard = async (name, fn) => {
+    try { await fn(); } catch (e) {
+      if (TABLE[name].optional && isSchemaError(e)) skipped.add(name); else throw e;
+    }
+  };
+  for (const { name } of SYNC_TABLES) await guard(name, () => sendBatch(name, pick(name, 'upsert').map(([, op]) => toRow(op, uid))));
   for (const name of DELETE_ORDER) {
     const ids = pick(name, 'delete').map(([, op]) => op.row.id);
     if (!ids.length) continue;
-    const { error } = await sb.from(name).delete().in('id', ids);
-    if (error && (!isDbError(error) || isSchemaError(error))) throw error;
+    await guard(name, async () => {
+      const { error } = await sb.from(name).delete().in('id', ids);
+      if (error && (!isDbError(error) || isSchemaError(error))) throw error;
+    });
   }
   // On retire de la file uniquement ce qui a été envoyé (et pas modifié entre-temps).
   for (const [key, op] of entries) {
+    if (skipped.has(op.table)) continue;
     if (state.outbox[key] && state.outbox[key].t === op.t) delete state.outbox[key];
   }
   saveState();
@@ -1111,14 +1083,14 @@ async function syncNow() {
     state.meta.lastSync = Date.now();
     saveState();
     render({ background: true });
-    const pending = Object.keys(state.outbox).length;
+    const pending = pendingCount();
     setSyncStatus(pending ? 'busy' : 'ok', pending ? 'stPending' : 'stSynced');
   } catch (e) {
     failed = true;
     reportSyncError(e);
   } finally {
     syncing = false;
-    if (syncAgain || Object.keys(state.outbox).length) { syncAgain = false; scheduleSync(failed ? 30000 : 1500); }
+    if (syncAgain || pendingCount()) { syncAgain = false; scheduleSync(failed ? 30000 : 1500); }
   }
 }
 
@@ -1158,6 +1130,8 @@ function mergeLocalIntoRemote(remote) {
   const remoteDays = new Set((remote.days || []).map((d) => d.date));
   for (const [date, d] of Object.entries(state.days)) if (!remoteDays.has(date)) queue('days', 'upsert', { date, ...d });
   state.tasks.forEach((x) => queue('tasks', 'upsert', x));
+  const remoteQuotes = new Set((remote.phrases || []).map((x) => normName(x.texte)));
+  state.phrases.filter((x) => !remoteQuotes.has(normName(x.texte))).forEach((x) => queue('phrases', 'upsert', x));
 }
 
 /**
@@ -1272,6 +1246,7 @@ function render(opts = {}) {
   renderStats();
   if (ui.goalSheet && $('#dlg-goal').open) renderGoalSheet();
   if (!opts.background && $('#dlg-settings').open) renderSettings();
+  if (!opts.background && $('#dlg-quotes')?.open) renderQuotes();
 }
 
 /* Onglets construits par le code (et non lus dans index.html) : si le navigateur
@@ -1549,21 +1524,101 @@ function renderAddGoal(mid) {
   return `<button class="add-btn" data-action="add-goal" data-moment="${mid}">${ICON.plus}${t('add')}</button>`;
 }
 
+/* ---------- Mes phrases (phrases motivantes personnelles) ---------- */
+const sortedPhrases = () => [...state.phrases].sort((a, b) => a.ordre - b.ordre || (a.created_at || '').localeCompare(b.created_at || ''));
+
+function addPhrase(texte) {
+  texte = texte.trim();
+  if (!texte) return;
+  if (state.phrases.some((x) => normName(x.texte) === normName(texte))) { toast(t('alreadyExists', texte)); return; }
+  const list = sortedPhrases();
+  const x = { id: uuid(), texte, ordre: list.length ? list[list.length - 1].ordre + 1 : 0, created_at: new Date().toISOString() };
+  state.phrases.push(x);
+  queue('phrases', 'upsert', x);
+  commit();
+}
+
+function updatePhrase(id, texte) {
+  const x = state.phrases.find((p) => p.id === id);
+  texte = texte.trim();
+  if (!x || !texte || x.texte === texte) { render(); return; }
+  x.texte = texte;
+  queue('phrases', 'upsert', x);
+  commit();
+}
+
+async function deletePhrase(id) {
+  $('#dlg-quotes').close();
+  const ok = await ask(t('confirmDeleteQuote'));
+  if (ok) {
+    state.phrases = state.phrases.filter((p) => p.id !== id);
+    queue('phrases', 'delete', { id });
+    commit();
+  }
+  openQuotes();
+}
+
 /**
- * Phrase motivante du jour : choisie selon la date (la même toute la journée,
- * sur tous les appareils) ; « Une autre » passe à la suivante.
+ * Phrase du jour : une des phrases de l'utilisateur, choisie selon la date
+ * (la même toute la journée, sur tous les appareils) ; « Une autre » passe à la suivante.
  */
 function renderQuote(day) {
-  const list = t('quotes');
+  const list = sortedPhrases();
+  if (!list.length) {
+    return `<section class="quote-card empty">
+      <div class="quote-head"><span class="label">${t('quoteTitle')}</span></div>
+      <p class="muted small">${t('emptyQuoteCard')}</p>
+      <button class="btn btn-sm" data-action="open-quotes">${ICON.plus}${t('addMyQuotes')}</button>
+    </section>`;
+  }
   const n = Math.floor(parseDk(day).getTime() / 86400000);
   const q = list[(((n + ui.quoteShift) % list.length) + list.length) % list.length];
   return `<section class="quote-card" aria-live="polite">
     <div class="quote-head">
       <span class="label">${t('quoteTitle')}</span>
-      <button class="icon-btn sm" data-action="next-quote" aria-label="${t('quoteNext')}" title="${t('quoteNext')}">${ICON.refresh}</button>
+      <span class="quote-actions">
+        ${list.length > 1 ? `<button class="icon-btn sm" data-action="next-quote" aria-label="${t('quoteNext')}" title="${t('quoteNext')}">${ICON.refresh}</button>` : ''}
+        <button class="icon-btn sm" data-action="open-quotes" aria-label="${t('editQuotes')}" title="${t('editQuotes')}">${ICON.pencil}</button>
+      </span>
     </div>
-    <blockquote class="quote-text">${esc(q)}</blockquote>
+    <blockquote class="quote-text">${esc(q.texte)}</blockquote>
   </section>`;
+}
+
+/** Fenêtre « Mes phrases » : ajouter, modifier, supprimer. */
+function openQuotes() {
+  let dlg = $('#dlg-quotes');
+  if (!dlg) { // page HTML ancienne (cache) : on crée la fenêtre
+    dlg = document.createElement('dialog');
+    dlg.id = 'dlg-quotes'; dlg.className = 'sheet';
+    dlg.innerHTML = '<div class="sheet-inner" id="quotes-body"></div>';
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close('cancel'); });
+    document.body.appendChild(dlg);
+  }
+  renderQuotes();
+  if (!dlg.open) dlg.showModal();
+  $('#quotes-body input[name=texte]')?.focus();
+}
+
+function renderQuotes() {
+  const body = $('#quotes-body');
+  if (!body) return;
+  const list = sortedPhrases();
+  body.innerHTML = `
+    <div class="sheet-head">
+      <h2>${t('myQuotes')}</h2>
+      <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
+    </div>
+    <p class="muted small">${t('quotesDesc')}</p>
+    <form class="row quote-add" data-form="add-quote">
+      <input class="input" name="texte" maxlength="200" placeholder="${t('quotePlaceholder')}" autocomplete="off" enterkeyhint="done">
+      <button class="btn btn-primary">${t('addQuote')}</button>
+    </form>
+    ${list.length ? `<div class="quote-list">${list.map((x) => `<div class="quote-row">
+        <textarea class="input" data-quote-edit="${x.id}" rows="2" maxlength="200" aria-label="${t('quoteText')}">${esc(x.texte)}</textarea>
+        <button class="icon-btn sm danger" data-action="quote-delete" data-id="${x.id}" aria-label="${t('delete')}">${ICON.trash}</button>
+      </div>`).join('')}</div>` : `<p class="muted small">${t('noQuotes')}</p>`}
+    <div class="row-end"><button class="btn btn-primary" data-action="close-dialog">${t('ok')}</button></div>`;
 }
 
 /* ---------- Écran 2 : Calendrier (heatmap) ---------- */
@@ -1875,6 +1930,11 @@ function renderSettings() {
     <h3 class="section-title">${t('theme')}</h3>
     <div class="segmented" role="group" aria-label="${t('theme')}">
       ${['light', 'dark', 'system'].map((v) => `<button data-action="theme" data-value="${v}" class="${THEME === v ? 'on' : ''}">${t('theme' + capitalize(v))}</button>`).join('')}
+    </div>
+    <h3 class="section-title">${t('myQuotes')}</h3>
+    <div class="row">
+      <button class="btn" data-action="open-quotes">${ICON.pencil}${t('manageQuotes')}</button>
+      <span class="muted small">${t('quotesCount', state.phrases.length)}</span>
     </div>
     <h3 class="section-title">${t('language')}</h3>
     <div class="segmented" role="group" aria-label="${t('language')}">
@@ -2319,6 +2379,8 @@ document.addEventListener('click', async (e) => {
 
     case 'tab': setTab(btn.dataset.tab); break;
     case 'next-quote': ui.quoteShift++; renderToday(); break;
+    case 'open-quotes': if ($('#dlg-settings').open) $('#dlg-settings').close(); openQuotes(); break;
+    case 'quote-delete': deletePhrase(id); break;
 
     // Planification
     case 'task-toggle': toggleTask(id); break;
@@ -2369,6 +2431,9 @@ document.addEventListener('submit', (e) => {
     ui.addingTaskDay = null;
     addTask(form.dataset.day, titre, form.heure.value);
     if (form.closest('#view-today')) $('#view-today .task-form input[name=titre]')?.focus();
+  } else if (kind === 'add-quote') {
+    addPhrase(form.texte.value);
+    $('#quotes-body input[name=texte]')?.focus();
   } else if (kind === 'excuse') {
     const raison = form.raison.value.trim();
     $('#dlg-day').close();
@@ -2390,6 +2455,7 @@ document.addEventListener('change', (e) => {
   else if (d.valueGoal) setValue(d.valueGoal, ui.day, el.value);
   else if (d.goalCible) { const v = Number(String(el.value).replace(',', '.')); if (v > 0) updateGoal(d.goalCible, { cible: v }); else render(); }
   else if (d.goalUnite) updateGoal(d.goalUnite, { unite: el.value.trim() || null });
+  else if (d.quoteEdit) updatePhrase(d.quoteEdit, el.value);
   else if (d.noteDay) {
     const note = el.value.trim();
     if ((dayInfo(d.noteDay)?.note || '') !== note) updateDay(d.noteDay, { note: note || null });
