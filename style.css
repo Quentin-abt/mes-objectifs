@@ -802,7 +802,7 @@ dialog.sheet.npng-dialog .sheet-inner { padding: 0; }
 .npng { font-size: 1.7rem; }
 
 /* ---------- v3.7 : agenda de la journée ---------- */
-.agenda-scroll { max-height: 440px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); scrollbar-width: thin; }
+.agenda-scroll { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); } /* toute la journée visible, sans défilement */
 .agenda { position: relative; margin: 6px 0; }
 .ag-hour {
   position: absolute; left: 0; right: 0; display: block; padding: 0; border: 0; background: transparent; text-align: left;
@@ -875,3 +875,10 @@ body::before {
 .login-msg.ok { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
 .login-msg.info { color: var(--text-2); }
 dialog .toast { position: fixed; }
+
+/* v3.9.1 : agenda compact (heures de 30 px) */
+.ag-label { top: -7px; font-size: .66rem; }
+.ag-event { padding: 2px 8px; font-size: .76rem; }
+.ag-event:not(.short) { gap: 0; }
+.ag-end { position: absolute; left: 10px; }
+.agenda { margin-bottom: 12px; }
