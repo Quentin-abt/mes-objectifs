@@ -171,6 +171,7 @@ create table if not exists public.tasks (
   date        date not null,
   titre       text not null,
   heure       text,
+  heure_fin   text,
   done        boolean not null default false,
   ordre       integer not null default 0,
   created_at  timestamptz not null default now()
