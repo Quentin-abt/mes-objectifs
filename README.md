@@ -1,13 +1,28 @@
-# Mes Objectifs
+# My Goals / Mes Objectifs
 
-Application de suivi d'objectifs quotidiens (habit tracker). PWA en HTML/CSS/JS vanilla, hébergée sur GitHub Pages, synchronisée entre téléphone et PC avec Supabase.
+Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée sur GitHub Pages, synchronisée entre téléphone et PC avec Supabase.
 
-- **Langue** : anglais par défaut, bouton **EN / FR** en haut de l'écran (mémorisé sur chaque appareil). Les textes sont dans la section « 2b. LANGUES » de `app.js`.
-- **Design** : thème sombre noir & blanc, couleurs réservées aux scores (gris / rouge / orange / vert).
-- **Aujourd'hui** : grosses cases à cocher, progression du jour, flèches ← → pour revenir sur un oubli, bouton **Modifier** pour tout personnaliser (renommer, déplacer, jours actifs, moments…).
-- **Calendrier** : chaque jour coloré selon le % réalisé, un clic ouvre le jour.
-- **Stats** : anneau du mois, un anneau par objectif, série actuelle et meilleure série.
-- Fonctionne hors ligne : les modifications partent automatiquement au retour du réseau.
+- **Aujourd'hui** : taux de réalisation du jour, objectifs à cocher ou **chiffrés** (valeur saisie, prorata), note du jour, **jour excusé** (maladie, voyage, repos…), flèches ← → pour corriger un jour passé.
+- **Fréquences** : quotidien, jours précis de la semaine, ou **X fois par semaine** avec compteur hebdomadaire (2/3).
+- **Calendrier** : heatmap à une seule teinte (intensité = % réalisé), jours excusés hachurés, point = note. Un clic affiche le détail du jour et sa note.
+- **Statistiques** : taux du mois et écart avec le mois précédent (en points), séries, taux par jour de la semaine, détail par objectif, totaux cumulés des objectifs chiffrés.
+- **Langue** : anglais par défaut, bouton **EN / FR** en haut (mémorisé par appareil).
+- Fonctionne hors ligne ; synchronisation automatique au retour du réseau.
+
+### Règles de calcul
+- Un objectif ne compte qu'à partir de sa date de création ; supprimé = archivé (historique conservé).
+- Objectif chiffré : réalisé / cible, plafonné à 100 % (ex : 30 / 60 min = 50 %).
+- Objectifs « X fois par semaine » : mesurés à la semaine. Ils n'entrent pas dans le % du jour ni dans les séries, mais comptent dans le taux du mois (cible = X × jours éligibles / 7).
+- Jour excusé : exclu de toutes les statistiques, neutre pour les séries.
+- « Jours actifs » = jours où au moins un objectif existait (hors jours excusés).
+
+## ⚠️ Mise à jour vers la version 2 (à faire AVANT de fusionner)
+
+La version 2 ajoute des colonnes et une table. **Exécutez d'abord la migration**, sinon la synchronisation se met en pause (aucune donnée n'est perdue : les modifications restent en attente sur l'appareil, et un message « mise à jour de la base requise » s'affiche).
+
+1. Supabase → **SQL Editor** → **New query**.
+2. Collez tout le contenu de [`supabase-migration-v2.sql`](supabase-migration-v2.sql) → **Run** → *Success*.
+3. Ensuite seulement : fusionnez la pull request sur GitHub.
 
 ## Fichiers
 
@@ -19,7 +34,8 @@ Application de suivi d'objectifs quotidiens (habit tracker). PWA en HTML/CSS/JS 
 | `manifest.json` | Déclaration PWA (nom, icônes, couleurs) |
 | `sw.js` | Service worker (ouverture hors ligne) |
 | `icons/` | Icônes PNG (+ `make_icons.py` pour les regénérer) |
-| `supabase.sql` | Script de création des tables et des règles de sécurité |
+| `supabase.sql` | Script complet pour une installation neuve (tables + RLS) |
+| `supabase-migration-v2.sql` | Migration v1 → v2 sans perte de données |
 
 ---
 
@@ -107,13 +123,6 @@ La session reste mémorisée sur chaque appareil : vous ne vous reconnecterez pl
 - Pastille en haut à droite : 🟢 synchronisé · 🟠 en cours · ⚪ hors ligne / non connecté · 🔴 erreur (détail dans les réglages).
 - Première connexion d'un nouvel appareil : s'il n'a encore rien de personnel, il reprend simplement les données du compte (pas de doublons).
 - **Réglages → Exporter mes données (JSON)** : sauvegarde complète de secours.
-
-## Règles de l'historique
-
-- Un objectif ne compte qu'**à partir de sa date de création**.
-- Supprimer un objectif l'**archive** : il disparaît à partir du jour de suppression, mais l'historique et les stats passés restent intacts. Supprimer un moment archive ses objectifs.
-- Le % d'un jour ne porte que sur les objectifs actifs ce jour-là, en tenant compte des jours de la semaine choisis.
-- Séries : les jours sans aucun objectif actif sont neutres. Aujourd'hui ne casse pas la série tant que la journée n'est pas finie.
 
 ## Tester en local
 

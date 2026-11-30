@@ -1,37 +1,43 @@
 /* =====================================================================
-   Mes Objectifs — suivi d'objectifs quotidiens (PWA, JS vanilla)
+   My Goals / Mes Objectifs — suivi d'objectifs quotidiens (PWA, JS vanilla)
    ---------------------------------------------------------------------
    Organisation du fichier :
-     1. Configuration Supabase  ← À REMPLIR (voir README)
-     2. Utilitaires (dates, DOM, identifiants) + langues (EN / FR)
-     3. État local + persistance (localStorage) + file d'attente de sync
-     4. Règles métier (objectif actif un jour donné, scores, séries)
-     5. Actions de l'utilisateur (cocher, ajouter, renommer, déplacer…)
-     6. Synchronisation Supabase (connexion, envoi, récupération)
-     7. Rendu des écrans (Aujourd'hui, Calendrier, Stats, fenêtres)
-     8. Gestion des événements + démarrage
+     1. Configuration Supabase
+     2. Utilitaires (dates, nombres, DOM, identifiants)
+     3. Langues (EN par défaut / FR)
+     4. État local + persistance (localStorage) + file d'attente de sync
+     5. Règles métier (activité d'un objectif, scores, semaines, séries)
+     6. Actions de l'utilisateur
+     7. Synchronisation Supabase
+     8. Rendu des écrans
+     9. Événements + démarrage
+
+   Modèle :
+     - objectif « check » (à cocher) ou « number » (valeur chiffrée + cible) ;
+     - fréquence : quotidienne, jours précis (jours_actifs) ou X fois par
+       semaine (fois_semaine) ;
+     - jours : excusé (exclu des stats) et note du jour.
+   Les objectifs hebdomadaires sont évalués à la semaine : ils ne comptent
+   pas dans le % du jour ni dans les séries, mais comptent dans le taux du
+   mois (au prorata des jours de la semaine concernés).
    ===================================================================== */
 'use strict';
 
 /* =====================================================================
    1. CONFIGURATION SUPABASE
-   Collez ici l'URL de votre projet et la clé publique « anon ».
-   (Supabase → Project Settings → API). Cette clé est faite pour être
-   publique : la sécurité est assurée par les règles RLS côté base.
-   Tant que ces valeurs ne sont pas remplies, l'app fonctionne en mode
-   local uniquement (sans synchronisation).
+   Supabase → Project Settings → API. Clé « publishable » / « anon » :
+   publique par conception, la sécurité est assurée par les règles RLS.
    ===================================================================== */
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '2.0.0';
 const STORE_KEY = 'mes-objectifs:v1';
+const LANG_KEY = 'mes-objectifs:lang';
 
 /* =====================================================================
    2. UTILITAIRES
    ===================================================================== */
-
-/** Ajoute un zéro devant les nombres < 10. */
 const pad = (n) => String(n).padStart(2, '0');
 
 /** Date JS → clé "AAAA-MM-JJ" en heure locale. */
@@ -48,6 +54,9 @@ const addDays = (s, n) => { const d = parseDk(s); d.setDate(d.getDate() + n); re
 /** Jour de la semaine ISO : 1 = lundi … 7 = dimanche. */
 const isoWeekday = (s) => ((parseDk(s).getDay() + 6) % 7) + 1;
 
+/** Lundi de la semaine d'une date. */
+const weekStart = (s) => addDays(s, -(isoWeekday(s) - 1));
+
 /** Horodatage ISO (created_at / archived_at) → clé de date locale (avec cache). */
 const tsCache = new Map();
 const tsToDk = (ts) => {
@@ -61,7 +70,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 
-/** Identifiant unique (UUID v4) — généré côté client pour fonctionner hors ligne. */
+/** Identifiant unique (UUID v4), généré côté client pour fonctionner hors ligne. */
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;
@@ -69,22 +78,24 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
   }));
 
 const $ = (sel, root = document) => root.querySelector(sel);
+const EPS = 1e-9;
 
 /** Petit message temporaire en bas de l'écran. */
 let toastTimer = null;
 function toast(msg) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.classList.add('show');
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-/** Fenêtre de confirmation (remplace window.confirm). Renvoie une promesse booléenne. */
-function ask(message, okLabel = t('delete')) {
+/** Fenêtre de confirmation. Renvoie une promesse booléenne. */
+function ask(message, okLabel) {
   const dlg = $('#dlg-confirm');
   $('#confirm-text').textContent = message;
-  $('#confirm-ok').textContent = okLabel;
+  $('#confirm-ok').textContent = okLabel || t('delete');
+  $('#confirm-cancel').textContent = t('cancel');
   dlg.returnValue = '';
   dlg.showModal();
   return new Promise((resolve) => {
@@ -93,81 +104,90 @@ function ask(message, okLabel = t('delete')) {
 }
 
 /* =====================================================================
-   2b. LANGUES (anglais par défaut, français en option)
-   ---------------------------------------------------------------------
-   Tous les textes de l'interface sont ici. t('clé', ...args) renvoie le
-   texte dans la langue choisie (mémorisée sur l'appareil).
-   Pour ajouter un texte : ajoutez la même clé dans `en` et `fr`.
+   3. LANGUES (anglais par défaut, français en option)
+   Tous les textes de l'interface sont ici : t('clé', ...args).
+   Pour ajouter un texte : même clé dans `en` et `fr`.
    ===================================================================== */
-const LANG_KEY = 'mes-objectifs:lang';
-
 const I18N = {
   en: {
     locale: 'en-US',
     appName: 'My Goals',
     dayLetters: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     dayShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-    defaults: [
-      ['Morning', ['Balanced breakfast']],
-      ['Lunch', ['Balanced lunch']],
-      ['Evening', ['Gym', '1h of German']],
-    ],
-    // Navigation
-    tabToday: 'Today', tabCalendar: 'Calendar', tabStats: 'Stats',
+    defaults: [['Morning', ['Balanced breakfast']], ['Lunch', ['Balanced lunch']], ['Evening', ['Gym', '1h of German']]],
+    tabToday: 'Today', tabCalendar: 'Calendar', tabStats: 'Statistics',
     settings: 'Settings', language: 'Language',
     // Today
     today: 'Today', yesterday: 'Yesterday', backToToday: 'Back to today',
     prevDay: 'Previous day', nextDay: 'Next day',
-    goalsDone: (d, n) => `${d} of ${n} goal${n > 1 ? 's' : ''} done`,
-    allDone: 'All done. Great day 🎉', noGoalsToday: 'No goals today',
-    edit: 'Edit', done: 'Done', nothingPlanned: 'Nothing planned', noMoment: 'No moment',
+    dailyCompletion: 'Daily completion',
+    dayCount: (d, n) => `${d} / ${n} goals completed`,
+    noGoalsToday: 'No daily goals scheduled',
+    excusedDay: 'Excused day', excusedHint: 'Excluded from statistics and streaks.',
+    excuseDay: 'Excuse day', removeExcuse: 'Remove excuse',
+    edit: 'Edit', done: 'Done', nothingPlanned: 'Nothing scheduled', noMoment: 'Unassigned',
     momentName: 'Moment name', goalName: 'Goal name',
     moveUp: 'Move up', moveDown: 'Move down', options: 'Options',
-    deleteMoment: 'Delete moment', inactiveDay: 'not active this day',
-    add: '+ Add', ok: 'OK', close: 'Close', cancel: 'Cancel', addBtn: 'Add',
-    addMoment: '+ Add a moment', momentPlaceholder: 'Moment name (e.g. Afternoon)',
-    hint: 'Tip: ↑ ↓ at the top or bottom of a list move the goal to the previous / next moment. Use “⋯” to pick days.',
-    addedFromToday: 'Added. It counts from today',
-    goalDeleted: 'Goal deleted (history kept)',
-    confirmDeleteGoal: (n) => `Delete “${n}”?\nIt disappears from today on; past history and stats are kept.`,
-    confirmDeleteMoment: (n, c) => (c ? `Delete the moment “${n}”?\nIts ${c} goal(s) will be archived (history is kept).` : `Delete the moment “${n}”?`),
+    deleteMoment: 'Delete moment', inactiveDay: 'not scheduled this day',
+    add: 'Add goal', ok: 'OK', close: 'Close', cancel: 'Cancel', addBtn: 'Add',
+    addMoment: 'Add a moment', momentPlaceholder: 'Moment name (e.g. Afternoon)',
+    hint: 'Arrows at the top or bottom of a list move the goal to the previous or next moment. Use the options menu for type and frequency.',
+    addedFromToday: 'Goal added. It counts from today.',
+    goalDeleted: 'Goal deleted. History is kept.',
+    confirmDeleteGoal: (n) => `Delete “${n}”?\nIt is removed from today onward. Past history and statistics are kept.`,
+    confirmDeleteMoment: (n, c) => (c ? `Delete the moment “${n}”?\nIts ${c} goal(s) will be archived. History is kept.` : `Delete the moment “${n}”?`),
     delete: 'Delete',
+    note: 'Note', notePlaceholder: 'Short note about the day',
+    perWeek: (x) => `${x}× per week`, thisWeek: (d, x) => `${d}/${x} this week`,
+    weeklyNotCounted: 'Weekly goals are measured per week, not in the daily rate.',
+    valueOf: (v, c, u) => `${v} / ${c}${u ? ` ${u}` : ''}`,
+    value: 'Value',
+    // Excuse dialog
+    excuseTitle: 'Excuse this day', excuseDesc: 'The day is excluded from statistics and does not break your streak.',
+    reasonSick: 'Illness', reasonTravel: 'Travel', reasonRest: 'Rest', reasonOther: 'Other',
+    reasonPlaceholder: 'Reason (optional)', confirm: 'Confirm',
     // Calendar
-    thisMonth: 'Current month',
+    thisMonth: 'Current month', less: 'Less', more: 'More', excused: 'Excused',
+    openDay: 'Open day', noNote: 'No note', noGoals: 'No goals', future: 'Upcoming',
     // Stats
-    statsOf: (m) => `Stats · ${m}`, overview: 'Monthly score',
-    noGoalsPeriod: 'No goals in this period', notStarted: 'This month hasn’t started yet',
-    checkedOver: (n) => `goals checked over ${n} elapsed day${n > 1 ? 's' : ''}`,
-    msgPerfect: 'Perfect month, 100% committed 🔥', msgGreat: 'Very solid', msgOk: 'Not bad, keep going', msgLow: 'Time to bounce back',
-    currentStreak: 'Current streak', streakSub: 'days at 100%', bestStreak: 'Best streak', bestSub: 'all time',
-    perGoal: 'Per goal', noDataMonth: 'No data yet this month.',
-    daysOf: (d, n) => `${d}/${n} day${n > 1 ? 's' : ''}`, archived: 'archived',
+    rateLabel: (m) => `Completion rate · ${m}`,
+    vsPrev: (d, m) => `${d} pts vs ${m}`, noPrev: 'No data for the previous month',
+    completedOf: 'Completed', activeDays: 'Active days', excusedDays: 'Excused days',
+    noData: 'No data for this period.', notStarted: 'This month has not started yet.',
+    currentStreak: 'Current streak', bestStreak: 'Best streak', days: (n) => `${n} day${n === 1 ? '' : 's'}`,
+    streakNote: 'Consecutive days at 100%. Excused days are neutral.',
+    byWeekday: 'Rate by day of week', perGoal: 'By goal', totals: 'Cumulative totals',
+    total: 'All time', thisMonthShort: 'This month',
+    daysOf: (d, n) => `${d}/${n} days`, sessionsOf: (d, x) => `${d} done · target ${x}`,
+    archived: 'archived',
     // Goal sheet
-    goal: 'Goal', name: 'Name', moment: 'Moment of the day', activeDays: 'Active days', everyDay: 'Every day',
+    goal: 'Goal', name: 'Name', moment: 'Moment', type: 'Type', typeCheck: 'Checkbox', typeNumber: 'Numeric',
+    target: 'Target', unit: 'Unit', unitPlaceholder: 'min, pages…',
+    frequency: 'Frequency', freqDaily: 'Daily', freqDays: 'Specific days', freqWeekly: 'Per week',
+    timesPerWeek: 'Times per week',
     createdOn: (d) => `Created on ${d}. It only counts from that date.`,
-    // Settings / account
-    welcome: 'Welcome 👋', accountSync: 'Account & sync',
-    syncNotConfigured: 'Sync is not configured yet. Your data stays on this device.',
-    syncNotConfiguredHelp: 'Fill in SUPABASE_URL and SUPABASE_ANON_KEY at the top of <code>app.js</code> (see README).',
+    // Settings
+    welcome: 'Welcome', accountSync: 'Account and sync',
+    syncNotConfigured: 'Sync is not configured. Your data stays on this device.',
     signedInAs: 'Signed in as', lastSync: 'Last sync', pending: (n) => `${n} change(s) waiting to upload`,
     syncNow: 'Sync now', logout: 'Sign out',
     logoutConfirm: 'Sign out on this device? Your data stays saved in your account.',
-    emailSent: 'An email was sent to', loginAndroid: '<strong>Android / PC:</strong> just click the link in the email.',
-    loginIphone: '<strong>iPhone (installed app):</strong> in Mail, <em>long-press</em> the link → <em>Copy Link</em>, then paste it below. (If the email contains a 6-digit code, you can type it instead.)',
-    pastePlaceholder: 'Paste the link (or code)', validate: 'Confirm', changeEmail: 'Change email / resend',
-    loginIntro: 'Sign in to sync your goals between phone and computer. No password: you get a link by email. Only once per device.',
-    sendLink: 'Send me the link', continueWithout: 'Continue without an account (for now)',
-    backup: 'Backup', backupDesc: 'Download all your data (moments, goals, history) as a JSON file.',
-    export: 'Export my data (JSON)', version: 'Version',
-    pasteFullLink: 'Paste the full link from the email (or the code)',
-    invalidLink: 'Invalid or expired link or code. Request a new email',
+    emailSent: 'An email was sent to', loginAndroid: '<strong>Android / computer:</strong> click the link in the email.',
+    loginIphone: '<strong>iPhone (installed app):</strong> in Mail, long-press the link, choose <em>Copy Link</em>, then paste it below.',
+    pastePlaceholder: 'Paste the link (or code)', validate: 'Confirm', changeEmail: 'Change email or resend',
+    loginIntro: 'Sign in to sync your goals between phone and computer. No password: you receive a link by email, once per device.',
+    sendLink: 'Send link', continueWithout: 'Continue without an account',
+    backup: 'Backup', backupDesc: 'Download all your data (moments, goals, history, notes) as a JSON file.',
+    export: 'Export data (JSON)', version: 'Version',
+    pasteFullLink: 'Paste the full link from the email, or the code.',
+    invalidLink: 'Invalid or expired link. Request a new email.',
     error: 'Error',
-    // Sync status
-    stLocal: 'Local mode (sync not configured)', stNoClient: 'Offline: Supabase client not loaded',
+    stLocal: 'Local mode (sync not configured)', stNoClient: 'Supabase client not loaded (offline)',
     stSignedOut: 'Signed out. Data kept on this device', stNotSignedIn: 'Not signed in. Data only on this device',
-    stOffline: 'Offline. Changes will upload when you’re back online', stRetry: 'Can’t connect. Retrying automatically',
+    stOffline: 'Offline. Changes will upload when the connection returns', stRetry: 'Connection failed. Retrying automatically',
     stSyncing: 'Syncing…', stFirstSync: 'First sync…', stSynced: 'Synced', stPending: 'Changes pending…',
-    stError: 'Sync error', dataSynced: 'Data synced ✓',
+    stError: 'Sync error', stSchema: 'Database update required: run supabase-migration-v2.sql (see README)',
+    dataSynced: 'Data synced',
   },
 
   fr: {
@@ -175,60 +195,74 @@ const I18N = {
     appName: 'Mes Objectifs',
     dayLetters: ['L', 'M', 'M', 'J', 'V', 'S', 'D'],
     dayShort: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
-    defaults: [
-      ['Matin', ['Petit-déjeuner équilibré']],
-      ['Midi', ['Repas équilibré']],
-      ['Soir', ['Salle de sport', "1h d'allemand"]],
-    ],
-    tabToday: 'Aujourd’hui', tabCalendar: 'Calendrier', tabStats: 'Stats',
+    defaults: [['Matin', ['Petit-déjeuner équilibré']], ['Midi', ['Repas équilibré']], ['Soir', ['Salle de sport', "1h d'allemand"]]],
+    tabToday: 'Aujourd’hui', tabCalendar: 'Calendrier', tabStats: 'Statistiques',
     settings: 'Réglages', language: 'Langue',
     today: 'Aujourd’hui', yesterday: 'Hier', backToToday: 'Revenir à aujourd’hui',
     prevDay: 'Jour précédent', nextDay: 'Jour suivant',
-    goalsDone: (d, n) => `${d} sur ${n} objectif${n > 1 ? 's' : ''} réalisé${d > 1 ? 's' : ''}`,
-    allDone: 'Tout est fait. Belle journée 🎉', noGoalsToday: 'Aucun objectif ce jour',
+    dailyCompletion: 'Réalisation du jour',
+    dayCount: (d, n) => `${d} / ${n} objectifs réalisés`,
+    noGoalsToday: 'Aucun objectif quotidien prévu',
+    excusedDay: 'Jour excusé', excusedHint: 'Exclu des statistiques et des séries.',
+    excuseDay: 'Excuser le jour', removeExcuse: 'Annuler l’excuse',
     edit: 'Modifier', done: 'Terminé', nothingPlanned: 'Rien de prévu', noMoment: 'Sans moment',
     momentName: 'Nom du moment', goalName: 'Nom de l’objectif',
     moveUp: 'Monter', moveDown: 'Descendre', options: 'Options',
-    deleteMoment: 'Supprimer le moment', inactiveDay: 'non actif ce jour',
-    add: '+ Ajouter', ok: 'OK', close: 'Fermer', cancel: 'Annuler', addBtn: 'Ajouter',
-    addMoment: '+ Ajouter un moment', momentPlaceholder: 'Nom du moment (ex : Après-midi)',
-    hint: 'Astuce : ↑ ↓ en haut ou en bas d’une liste déplacent l’objectif vers le moment précédent / suivant. « ⋯ » pour choisir les jours.',
-    addedFromToday: 'Ajouté : compte à partir d’aujourd’hui',
-    goalDeleted: 'Objectif supprimé (historique conservé)',
-    confirmDeleteGoal: (n) => `Supprimer « ${n} » ?\nIl disparaîtra à partir d’aujourd’hui ; l’historique et les stats passés sont conservés.`,
-    confirmDeleteMoment: (n, c) => (c ? `Supprimer le moment « ${n} » ?\nSes ${c} objectif(s) seront archivés (l’historique est conservé).` : `Supprimer le moment « ${n} » ?`),
+    deleteMoment: 'Supprimer le moment', inactiveDay: 'non prévu ce jour',
+    add: 'Ajouter un objectif', ok: 'OK', close: 'Fermer', cancel: 'Annuler', addBtn: 'Ajouter',
+    addMoment: 'Ajouter un moment', momentPlaceholder: 'Nom du moment (ex : Après-midi)',
+    hint: 'Les flèches en haut ou en bas d’une liste déplacent l’objectif vers le moment précédent ou suivant. Le menu d’options règle le type et la fréquence.',
+    addedFromToday: 'Objectif ajouté. Il compte à partir d’aujourd’hui.',
+    goalDeleted: 'Objectif supprimé. L’historique est conservé.',
+    confirmDeleteGoal: (n) => `Supprimer « ${n} » ?\nIl disparaît à partir d’aujourd’hui. L’historique et les statistiques passés sont conservés.`,
+    confirmDeleteMoment: (n, c) => (c ? `Supprimer le moment « ${n} » ?\nSes ${c} objectif(s) seront archivés. L’historique est conservé.` : `Supprimer le moment « ${n} » ?`),
     delete: 'Supprimer',
-    thisMonth: 'Mois en cours',
-    statsOf: (m) => `Stats · ${m}`, overview: 'Score du mois',
-    noGoalsPeriod: 'Aucun objectif sur cette période', notStarted: 'Ce mois n’a pas encore commencé',
-    checkedOver: (n) => `objectifs cochés sur ${n} jour${n > 1 ? 's' : ''} écoulé${n > 1 ? 's' : ''}`,
-    msgPerfect: 'Mois parfait, 100 % sérieux 🔥', msgGreat: 'Très solide', msgOk: 'Pas mal, continue', msgLow: 'On se reprend',
-    currentStreak: 'Série actuelle', streakSub: 'jours à 100 %', bestStreak: 'Meilleure série', bestSub: 'record',
-    perGoal: 'Par objectif', noDataMonth: 'Pas encore de données ce mois-ci.',
-    daysOf: (d, n) => `${d}/${n} jour${n > 1 ? 's' : ''}`, archived: 'archivé',
-    goal: 'Objectif', name: 'Nom', moment: 'Moment de la journée', activeDays: 'Jours actifs', everyDay: 'Tous les jours',
+    note: 'Note', notePlaceholder: 'Courte note sur la journée',
+    perWeek: (x) => `${x}× par semaine`, thisWeek: (d, x) => `${d}/${x} cette semaine`,
+    weeklyNotCounted: 'Les objectifs hebdomadaires sont mesurés à la semaine, pas dans le taux du jour.',
+    valueOf: (v, c, u) => `${v} / ${c}${u ? ` ${u}` : ''}`,
+    value: 'Valeur',
+    excuseTitle: 'Excuser ce jour', excuseDesc: 'Le jour est exclu des statistiques et ne casse pas la série.',
+    reasonSick: 'Maladie', reasonTravel: 'Voyage', reasonRest: 'Repos', reasonOther: 'Autre',
+    reasonPlaceholder: 'Raison (facultatif)', confirm: 'Valider',
+    thisMonth: 'Mois en cours', less: 'Moins', more: 'Plus', excused: 'Excusé',
+    openDay: 'Ouvrir le jour', noNote: 'Pas de note', noGoals: 'Aucun objectif', future: 'À venir',
+    rateLabel: (m) => `Taux de réalisation · ${m}`,
+    vsPrev: (d, m) => `${d} pts vs ${m}`, noPrev: 'Pas de données le mois précédent',
+    completedOf: 'Réalisés', activeDays: 'Jours actifs', excusedDays: 'Jours excusés',
+    noData: 'Pas de données sur cette période.', notStarted: 'Ce mois n’a pas encore commencé.',
+    currentStreak: 'Série actuelle', bestStreak: 'Meilleure série', days: (n) => `${n} jour${n > 1 ? 's' : ''}`,
+    streakNote: 'Jours consécutifs à 100 %. Les jours excusés sont neutres.',
+    byWeekday: 'Taux par jour de la semaine', perGoal: 'Par objectif', totals: 'Totaux cumulés',
+    total: 'Total', thisMonthShort: 'Ce mois',
+    daysOf: (d, n) => `${d}/${n} jours`, sessionsOf: (d, x) => `${d} réalisés · cible ${x}`,
+    archived: 'archivé',
+    goal: 'Objectif', name: 'Nom', moment: 'Moment', type: 'Type', typeCheck: 'À cocher', typeNumber: 'Chiffré',
+    target: 'Cible', unit: 'Unité', unitPlaceholder: 'min, pages…',
+    frequency: 'Fréquence', freqDaily: 'Quotidien', freqDays: 'Jours précis', freqWeekly: 'Par semaine',
+    timesPerWeek: 'Fois par semaine',
     createdOn: (d) => `Créé le ${d}. Il ne compte qu’à partir de cette date.`,
-    welcome: 'Bienvenue 👋', accountSync: 'Compte & synchronisation',
-    syncNotConfigured: 'La synchronisation n’est pas encore configurée. Les données restent sur cet appareil.',
-    syncNotConfiguredHelp: 'Renseignez SUPABASE_URL et SUPABASE_ANON_KEY en haut de <code>app.js</code> (voir le README).',
+    welcome: 'Bienvenue', accountSync: 'Compte et synchronisation',
+    syncNotConfigured: 'La synchronisation n’est pas configurée. Les données restent sur cet appareil.',
     signedInAs: 'Connecté :', lastSync: 'Dernière synchro', pending: (n) => `${n} modification(s) en attente d’envoi`,
-    syncNow: 'Synchroniser maintenant', logout: 'Se déconnecter',
+    syncNow: 'Synchroniser', logout: 'Se déconnecter',
     logoutConfirm: 'Se déconnecter de cet appareil ? Vos données restent enregistrées dans votre compte.',
-    emailSent: 'Un email a été envoyé à', loginAndroid: '<strong>Android / PC :</strong> cliquez simplement sur le lien de l’email.',
-    loginIphone: '<strong>iPhone (app installée) :</strong> dans Mail, <em>appui long</em> sur le lien → <em>Copier le lien</em>, puis collez-le ci-dessous. (Si l’email contient un code à 6 chiffres, vous pouvez aussi le taper.)',
-    pastePlaceholder: 'Coller le lien (ou le code)', validate: 'Valider', changeEmail: 'Changer d’email / renvoyer',
-    loginIntro: 'Connectez-vous pour synchroniser vos objectifs entre téléphone et PC. Pas de mot de passe : vous recevez un lien par email. Une seule fois par appareil.',
-    sendLink: 'Recevoir le lien', continueWithout: 'Continuer sans compte (pour l’instant)',
-    backup: 'Sauvegarde', backupDesc: 'Téléchargez toutes vos données (moments, objectifs, historique) dans un fichier JSON.',
-    export: 'Exporter mes données (JSON)', version: 'Version',
-    pasteFullLink: 'Collez le lien complet reçu par email (ou le code)',
-    invalidLink: 'Lien ou code invalide ou expiré : redemandez un email',
+    emailSent: 'Un email a été envoyé à', loginAndroid: '<strong>Android / ordinateur :</strong> cliquez sur le lien de l’email.',
+    loginIphone: '<strong>iPhone (app installée) :</strong> dans Mail, appui long sur le lien, <em>Copier le lien</em>, puis collez-le ci-dessous.',
+    pastePlaceholder: 'Coller le lien (ou le code)', validate: 'Valider', changeEmail: 'Changer d’email ou renvoyer',
+    loginIntro: 'Connectez-vous pour synchroniser vos objectifs entre téléphone et ordinateur. Pas de mot de passe : vous recevez un lien par email, une fois par appareil.',
+    sendLink: 'Recevoir le lien', continueWithout: 'Continuer sans compte',
+    backup: 'Sauvegarde', backupDesc: 'Téléchargez toutes vos données (moments, objectifs, historique, notes) dans un fichier JSON.',
+    export: 'Exporter les données (JSON)', version: 'Version',
+    pasteFullLink: 'Collez le lien complet reçu par email, ou le code.',
+    invalidLink: 'Lien invalide ou expiré. Redemandez un email.',
     error: 'Erreur',
-    stLocal: 'Mode local (synchronisation non configurée)', stNoClient: 'Hors ligne : client Supabase non chargé',
-    stSignedOut: 'Déconnecté : données conservées sur cet appareil', stNotSignedIn: 'Non connecté : données uniquement sur cet appareil',
-    stOffline: 'Hors ligne : les modifications seront envoyées au retour du réseau', stRetry: 'Connexion impossible : nouvel essai automatique',
+    stLocal: 'Mode local (synchronisation non configurée)', stNoClient: 'Client Supabase non chargé (hors ligne)',
+    stSignedOut: 'Déconnecté. Données conservées sur cet appareil', stNotSignedIn: 'Non connecté. Données uniquement sur cet appareil',
+    stOffline: 'Hors ligne. Les modifications seront envoyées au retour du réseau', stRetry: 'Connexion impossible. Nouvel essai automatique',
     stSyncing: 'Synchronisation…', stFirstSync: 'Première synchronisation…', stSynced: 'Synchronisé', stPending: 'Modifications en attente…',
-    stError: 'Erreur de synchronisation', dataSynced: 'Données synchronisées ✓',
+    stError: 'Erreur de synchronisation', stSchema: 'Mise à jour de la base requise : exécutez supabase-migration-v2.sql (voir README)',
+    dataSynced: 'Données synchronisées',
   },
 };
 
@@ -245,31 +279,49 @@ function t(key, ...args) {
 }
 
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** Nom du mois dans la langue courante. */
 const monthName = (m) => capitalize(new Date(2000, m, 1).toLocaleDateString(t('locale'), { month: 'long' }));
+const formatLongDate = (s) => capitalize(parseDk(s).toLocaleDateString(t('locale'), { weekday: 'long', day: 'numeric', month: 'long' }));
 
-/** « Monday, November 30 » / « Lundi 30 novembre » */
-const formatLongDate = (s) => capitalize(
-  parseDk(s).toLocaleDateString(t('locale'), { weekday: 'long', day: 'numeric', month: 'long' })
-);
+/** Nombre formaté (1 décimale max) dans la langue courante. */
+const fmt = (n, digits = 1) => new Intl.NumberFormat(t('locale'), { maximumFractionDigits: digits }).format(n);
+
+/** Total avec unité ; les minutes au-delà d'une heure sont affichées en heures. */
+function fmtAmount(v, unit) {
+  const u = (unit || '').trim();
+  if (/^(min|mins|minute|minutes)$/i.test(u) && v >= 60) return `${fmt(v / 60)} h`;
+  return `${fmt(v)}${u ? ` ${u}` : ''}`;
+}
 
 /* =====================================================================
-   3. ÉTAT LOCAL
+   4. ÉTAT LOCAL
    ---------------------------------------------------------------------
    state = {
      moments: [{ id, nom, ordre }],
-     goals:   [{ id, moment_id, nom, ordre, jours_actifs, created_at, archived_at }],
-     checks:  { "AAAA-MM-JJ": { goalId: true } }   (seules les coches vraies)
+     goals:   [{ id, moment_id, nom, ordre, type, cible, unite,
+                 jours_actifs, fois_semaine, created_at, archived_at }],
+     checks:  { "AAAA-MM-JJ": { goalId: true | valeur } }
+     days:    { "AAAA-MM-JJ": { excuse, raison, note } }
      outbox:  { clé: { table, kind, row, t } }      (modifs pas encore envoyées)
      meta:    { ownerId, pristine, lastSync, welcomeDone }
    }
    ===================================================================== */
-
 function emptyState() {
   return {
-    moments: [], goals: [], checks: {}, outbox: {},
+    moments: [], goals: [], checks: {}, days: {}, outbox: {},
     meta: { ownerId: null, pristine: true, lastSync: null, welcomeDone: false },
+  };
+}
+
+/** Complète un objectif avec les champs par défaut (données anciennes ou distantes). */
+function normGoal(g) {
+  return {
+    id: g.id, moment_id: g.moment_id ?? null, nom: g.nom, ordre: g.ordre ?? 0,
+    type: g.type === 'number' ? 'number' : 'check',
+    cible: g.cible != null ? Number(g.cible) : null,
+    unite: g.unite ?? null,
+    jours_actifs: Array.isArray(g.jours_actifs) && g.jours_actifs.length ? g.jours_actifs.map(Number) : null,
+    fois_semaine: g.fois_semaine ? Number(g.fois_semaine) : null,
+    created_at: g.created_at, archived_at: g.archived_at ?? null,
   };
 }
 
@@ -278,7 +330,10 @@ function loadState() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      return { ...emptyState(), ...s, meta: { ...emptyState().meta, ...(s.meta || {}) } };
+      const st = { ...emptyState(), ...s, meta: { ...emptyState().meta, ...(s.meta || {}) } };
+      st.goals = (st.goals || []).map(normGoal);
+      st.days ||= {};
+      return st;
     }
   } catch (e) { console.warn('Lecture du stockage local impossible', e); }
   return null;
@@ -289,17 +344,13 @@ function saveState() {
   catch (e) { console.warn('Écriture du stockage local impossible', e); }
 }
 
-/** Objectifs par défaut du premier lancement. */
+/** Objectifs par défaut du premier lancement (dans la langue de l'appareil). */
 function seedDefaults(s) {
   const now = new Date().toISOString();
-  const plan = t('defaults'); // dans la langue de l'appareil au premier lancement
-  plan.forEach(([nom, goals], i) => {
+  t('defaults').forEach(([nom, goals], i) => {
     const m = { id: uuid(), nom, ordre: i };
     s.moments.push(m);
-    goals.forEach((g, j) => s.goals.push({
-      id: uuid(), moment_id: m.id, nom: g, ordre: j,
-      jours_actifs: null, created_at: now, archived_at: null,
-    }));
+    goals.forEach((g, j) => s.goals.push(normGoal({ id: uuid(), moment_id: m.id, nom: g, ordre: j, created_at: now })));
   });
   return s;
 }
@@ -308,27 +359,39 @@ let state = loadState() || seedDefaults(emptyState());
 
 /** Met une modification en file d'attente pour Supabase (la plus récente gagne). */
 function queue(table, kind, row) {
-  const key = table === 'checks' ? `checks:${row.date}:${row.goal_id}` : `${table}:${row.id}`;
+  const key = table === 'checks' ? `checks:${row.date}:${row.goal_id}`
+    : table === 'days' ? `days:${row.date}` : `${table}:${row.id}`;
   state.outbox[key] = { table, kind, row: { ...row }, t: Date.now() + Math.random() };
+}
+
+/** Enregistre une coche / valeur localement. */
+function setCheckLocal(date, goalId, checked, valeur) {
+  const v = valeur != null && Number(valeur) > 0 ? Number(valeur) : (checked ? true : null);
+  if (v != null) {
+    (state.checks[date] ||= {})[goalId] = v;
+  } else if (state.checks[date]) {
+    delete state.checks[date][goalId];
+    if (!Object.keys(state.checks[date]).length) delete state.checks[date];
+  }
+}
+
+/** Enregistre l'état d'un jour (excuse, note) localement. */
+function setDayLocal(date, d) {
+  const clean = { excuse: !!d.excuse, raison: d.raison || null, note: d.note || null };
+  if (!clean.excuse && !clean.note) delete state.days[date];
+  else state.days[date] = clean;
 }
 
 /** Applique une opération de la file sur l'état local (utilisé après un téléchargement). */
 function applyOp(op) {
   const { table, kind, row } = op;
-  if (table === 'checks') { setCheckLocal(row.date, row.goal_id, row.checked); return; }
+  if (table === 'checks') { setCheckLocal(row.date, row.goal_id, row.checked, row.valeur); return; }
+  if (table === 'days') { setDayLocal(row.date, row); return; }
   const list = state[table];
   const i = list.findIndex((x) => x.id === row.id);
   if (kind === 'delete') { if (i >= 0) list.splice(i, 1); return; }
-  if (i >= 0) list[i] = { ...row }; else list.push({ ...row });
-}
-
-function setCheckLocal(date, goalId, checked) {
-  if (checked) {
-    (state.checks[date] ||= {})[goalId] = true;
-  } else if (state.checks[date]) {
-    delete state.checks[date][goalId];
-    if (!Object.keys(state.checks[date]).length) delete state.checks[date];
-  }
+  const v = table === 'goals' ? normGoal(row) : { ...row };
+  if (i >= 0) list[i] = v; else list.push(v);
 }
 
 /** À appeler après chaque action utilisateur : sauvegarde, ré-affiche, synchronise. */
@@ -340,106 +403,186 @@ function commit() {
 }
 
 /* =====================================================================
-   4. RÈGLES MÉTIER
+   5. RÈGLES MÉTIER
    ===================================================================== */
-
 const byOrder = (a, b) => a.ordre - b.ordre || a.nom.localeCompare(b.nom);
-
 const sortedMoments = () => [...state.moments].sort(byOrder);
 const findGoal = (id) => state.goals.find((g) => g.id === id);
 const findMoment = (id) => state.moments.find((m) => m.id === id);
+const liveGoalsOf = (momentId) => state.goals.filter((g) => !g.archived_at && g.moment_id === momentId).sort(byOrder);
 
-/** Objectifs non archivés d'un moment, triés. */
-const liveGoalsOf = (momentId) => state.goals
-  .filter((g) => !g.archived_at && g.moment_id === momentId).sort(byOrder);
+const isWeekly = (g) => !!g.fois_semaine;
+const isNumber = (g) => g.type === 'number' && g.cible > 0;
 
-/**
- * Un objectif compte-t-il pour ce jour ?
- *  - pas avant sa date de création,
- *  - plus à partir du jour de son archivage,
- *  - seulement les jours de la semaine choisis (si précisés).
- */
-function goalActiveOn(g, day) {
+/** L'objectif existe-t-il ce jour-là (créé, pas encore archivé) ? */
+function goalExists(g, day) {
   if (tsToDk(g.created_at) > day) return false;
   if (g.archived_at && tsToDk(g.archived_at) <= day) return false;
-  if (Array.isArray(g.jours_actifs) && g.jours_actifs.length
-      && !g.jours_actifs.includes(isoWeekday(day))) return false;
   return true;
 }
 
-const isChecked = (day, goalId) => !!(state.checks[day] && state.checks[day][goalId]);
+/** Jour prévu par les « jours précis » (ou tous les jours). */
+const scheduledWeekday = (g, day) => !g.jours_actifs || g.jours_actifs.includes(isoWeekday(day));
 
-/** Score d'un jour : { done, total } sur les seuls objectifs actifs ce jour-là. */
+/** Compte dans le % du jour : existe, pas hebdomadaire, jour prévu. */
+const goalActiveOn = (g, day) => goalExists(g, day) && !isWeekly(g) && scheduledWeekday(g, day);
+
+/** Affiché dans l'écran du jour (les hebdomadaires sont visibles tous les jours). */
+const goalVisibleOn = (g, day) => goalExists(g, day) && (isWeekly(g) || scheduledWeekday(g, day));
+
+const entryOf = (day, gid) => (state.checks[day] ? state.checks[day][gid] : undefined);
+
+/** Valeur saisie pour un objectif chiffré (0 si rien). */
+function valueOf(g, day) {
+  const v = entryOf(day, g.id);
+  if (v === true) return g.cible || 0; // ancienne coche sur un objectif devenu chiffré
+  return typeof v === 'number' ? v : 0;
+}
+
+/** Part réalisée d'un objectif un jour donné, entre 0 et 1 (prorata pour les chiffrés). */
+function fracOf(g, day) {
+  const v = entryOf(day, g.id);
+  if (v == null) return 0;
+  if (isNumber(g)) return v === true ? 1 : Math.min(1, v / g.cible);
+  return 1;
+}
+
+const dayInfo = (day) => state.days[day] || null;
+const isExcused = (day) => !!(state.days[day] && state.days[day].excuse);
+
+/** Score d'un jour sur les seuls objectifs actifs ce jour-là. */
 function dayStats(day) {
-  let done = 0, total = 0;
+  let score = 0, total = 0, full = 0;
   for (const g of state.goals) {
     if (!goalActiveOn(g, day)) continue;
     total++;
-    if (isChecked(day, g.id)) done++;
+    const f = fracOf(g, day);
+    score += f;
+    if (f >= 1 - EPS) full++;
   }
-  return { done, total };
+  return { score, total, full, excused: isExcused(day) };
 }
 
-/** Niveau de couleur d'un jour pour le calendrier. */
+/** Niveau de la heatmap du calendrier. */
 function dayLevel(day) {
   if (day > todayKey()) return 'future';
-  const { done, total } = dayStats(day);
+  const { score, total, excused } = dayStats(day);
+  if (excused) return 'excused';
   if (!total) return 'none';
-  const p = done / total;
-  if (p === 0) return 'zero';
-  if (p < 0.5) return 'low';
-  if (p < 1) return 'mid';
-  return 'full';
+  const r = score / total;
+  if (r <= EPS) return 'l0';
+  if (r < 0.25) return 'l1';
+  if (r < 0.5) return 'l2';
+  if (r < 0.75) return 'l3';
+  if (r < 1 - EPS) return 'l4';
+  return 'l5';
 }
 
-/** Statistiques d'un mois (jours écoulés uniquement). */
-function monthStats(y, m) {
-  const today = todayKey();
-  const last = new Date(y, m + 1, 0).getDate();
-  const perGoal = new Map(); // goalId → { done, total }
-  let done = 0, total = 0, elapsed = 0;
-  for (let d = 1; d <= last; d++) {
-    const day = dk(new Date(y, m, d));
-    if (day > today) break;
-    let any = false; // on ne compte que les jours où au moins un objectif existait
-    for (const g of state.goals) {
-      if (!goalActiveOn(g, day)) continue;
-      any = true;
-      const c = isChecked(day, g.id);
-      total++; if (c) done++;
-      const pg = perGoal.get(g.id) || { done: 0, total: 0 };
-      pg.total++; if (c) pg.done++;
-      perGoal.set(g.id, pg);
-    }
-    if (any) elapsed++;
+/** Progression hebdomadaire d'un objectif « X fois par semaine » (semaine du jour donné). */
+function weekProgress(g, day) {
+  const start = weekStart(day);
+  let done = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(start, i);
+    if (goalExists(g, d) && !isExcused(d)) done += fracOf(g, d);
   }
-  return { done, total, elapsed, perGoal };
+  return { done, target: g.fois_semaine };
 }
 
 /**
- * Séries de jours à 100 %.
- * Les jours sans objectif actif sont neutres (ne cassent pas la série).
- * Aujourd'hui n'est pas terminé : s'il n'est pas encore à 100 %, il ne casse pas la série.
+ * Statistiques d'un mois (jours écoulés, hors jours excusés).
+ *  - objectifs quotidiens / jours précis : 1 possibilité par jour actif ;
+ *  - objectifs hebdomadaires : cible = X × (jours éligibles de la semaine / 7),
+ *    réalisé plafonné à la cible.
+ */
+function monthStats(y, m) {
+  const today = todayKey();
+  const last = new Date(y, m + 1, 0).getDate();
+  const perGoal = new Map(); // id → { score, possible, full, days, count }
+  const weekly = new Map();  // "id|semaine" → { g, eligible, done }
+  const weekday = Array.from({ length: 7 }, () => ({ score: 0, possible: 0 }));
+  const monthTotals = new Map(); // id → somme des valeurs (chiffrés)
+  let score = 0, possible = 0, elapsed = 0, excused = 0;
+  const pg = (id) => { let v = perGoal.get(id); if (!v) { v = { score: 0, possible: 0, full: 0, days: 0, count: 0 }; perGoal.set(id, v); } return v; };
+
+  for (let d = 1; d <= last; d++) {
+    const day = dk(new Date(y, m, d));
+    if (day > today) break;
+    for (const g of state.goals) if (isNumber(g) && goalExists(g, day)) {
+      const v = valueOf(g, day);
+      if (v) monthTotals.set(g.id, (monthTotals.get(g.id) || 0) + v);
+    }
+    if (isExcused(day)) { if (state.goals.some((g) => goalExists(g, day))) excused++; continue; }
+    let any = false;
+    for (const g of state.goals) {
+      if (!goalExists(g, day)) continue;
+      if (isWeekly(g)) {
+        any = true;
+        const key = `${g.id}|${weekStart(day)}`;
+        const w = weekly.get(key) || { g, eligible: 0, done: 0 };
+        w.eligible++;
+        w.done += fracOf(g, day);
+        weekly.set(key, w);
+        continue;
+      }
+      if (!scheduledWeekday(g, day)) continue;
+      any = true;
+      const f = fracOf(g, day);
+      score += f; possible++;
+      const p = pg(g.id);
+      p.score += f; p.possible++; p.days++;
+      if (f >= 1 - EPS) p.full++;
+      const wd = weekday[isoWeekday(day) - 1];
+      wd.score += f; wd.possible++;
+    }
+    if (any) elapsed++;
+  }
+  for (const { g, eligible, done } of weekly.values()) {
+    const target = g.fois_semaine * (eligible / 7);
+    const got = Math.min(done, target);
+    score += got; possible += target;
+    const p = pg(g.id);
+    p.score += got; p.possible += target; p.count += done;
+  }
+  return { score, possible, rate: possible > EPS ? score / possible : null, elapsed, excused, perGoal, weekday, monthTotals };
+}
+
+/** Total cumulé (toutes dates) d'un objectif chiffré. */
+function allTimeTotal(g) {
+  let sum = 0;
+  for (const [day, map] of Object.entries(state.checks)) {
+    if (map[g.id] != null) sum += valueOf(g, day);
+  }
+  return sum;
+}
+
+/**
+ * Séries de jours à 100 % (objectifs quotidiens / jours précis).
+ * Jours sans objectif et jours excusés : neutres.
+ * Aujourd'hui ne casse pas la série tant qu'il n'est pas terminé.
  */
 function streaks() {
   const today = todayKey();
   if (!state.goals.length) return { current: 0, best: 0 };
   let start = today;
   for (const g of state.goals) { const c = tsToDk(g.created_at); if (c < start) start = c; }
-
+  const perfect = (day) => {
+    if (isExcused(day)) return null;
+    const { score, total } = dayStats(day);
+    if (!total) return null;
+    return score >= total - EPS;
+  };
   let best = 0, run = 0;
   for (let day = start; day <= today; day = addDays(day, 1)) {
-    const { done, total } = dayStats(day);
-    if (!total) continue;
-    if (done === total) { run++; best = Math.max(best, run); }
-    else if (day !== today) run = 0;
+    const p = perfect(day);
+    if (p === null) continue;
+    if (p) { run++; best = Math.max(best, run); } else if (day !== today) run = 0;
   }
-  // Série actuelle : en remontant depuis aujourd'hui.
   let current = 0;
   for (let day = today; day >= start; day = addDays(day, -1)) {
-    const { done, total } = dayStats(day);
-    if (!total) continue;
-    if (done === total) current++;
+    const p = perfect(day);
+    if (p === null) continue;
+    if (p) current++;
     else if (day === today) continue;
     else break;
   }
@@ -447,13 +590,33 @@ function streaks() {
 }
 
 /* =====================================================================
-   5. ACTIONS UTILISATEUR
+   6. ACTIONS UTILISATEUR
    ===================================================================== */
+function queueCheck(day, g) {
+  const v = entryOf(day, g.id);
+  queue('checks', 'upsert', {
+    date: day, goal_id: g.id, checked: v != null,
+    valeur: typeof v === 'number' ? v : null,
+  });
+}
 
+/** Coche / décoche. Pour un objectif chiffré : bascule entre 0 et la cible. */
 function toggleCheck(goalId, day) {
-  const checked = !isChecked(day, goalId);
-  setCheckLocal(day, goalId, checked);
-  queue('checks', 'upsert', { date: day, goal_id: goalId, checked });
+  const g = findGoal(goalId);
+  if (!g) return;
+  if (isNumber(g)) setCheckLocal(day, g.id, false, fracOf(g, day) >= 1 - EPS ? 0 : g.cible);
+  else setCheckLocal(day, g.id, entryOf(day, g.id) == null);
+  queueCheck(day, g);
+  commit();
+}
+
+/** Saisie de la valeur réalisée d'un objectif chiffré. */
+function setValue(goalId, day, raw) {
+  const g = findGoal(goalId);
+  if (!g) return;
+  const v = Math.max(0, Number(String(raw).replace(',', '.')) || 0);
+  setCheckLocal(day, g.id, false, v);
+  queueCheck(day, g);
   commit();
 }
 
@@ -461,11 +624,11 @@ function addGoal(momentId, nom) {
   nom = nom.trim();
   if (!nom) return;
   const list = liveGoalsOf(momentId);
-  const g = {
+  const g = normGoal({
     id: uuid(), moment_id: momentId, nom,
     ordre: list.length ? list[list.length - 1].ordre + 1 : 0,
-    jours_actifs: null, created_at: new Date().toISOString(), archived_at: null,
-  };
+    created_at: new Date().toISOString(),
+  });
   state.goals.push(g);
   queue('goals', 'upsert', g);
   if (ui.day !== todayKey()) toast(t('addedFromToday'));
@@ -490,17 +653,13 @@ function renameGoal(id, nom) {
 async function deleteGoal(id) {
   const g = findGoal(id);
   if (!g) return false;
-  const ok = await ask(t('confirmDeleteGoal', g.nom));
-  if (!ok) return false;
+  if (!(await ask(t('confirmDeleteGoal', g.nom)))) return false;
   updateGoal(id, { archived_at: new Date().toISOString() });
   toast(t('goalDeleted'));
   return true;
 }
 
-/**
- * Place un objectif dans un moment, à une position donnée,
- * puis renumérote l'ordre des listes concernées.
- */
+/** Place un objectif dans un moment, à une position donnée, puis renumérote. */
 function placeGoal(id, momentId, index) {
   const g = findGoal(id);
   if (!g) return;
@@ -526,10 +685,8 @@ function moveGoal(id, dir) {
   const j = idx + dir;
   if (j >= 0 && j < list.length) { placeGoal(id, g.moment_id, j); return; }
   const ms = sortedMoments();
-  const mi = ms.findIndex((m) => m.id === g.moment_id);
-  const next = ms[mi + dir];
-  if (!next) return;
-  placeGoal(id, next.id, dir < 0 ? Infinity : 0);
+  const next = ms[ms.findIndex((m) => m.id === g.moment_id) + dir];
+  if (next) placeGoal(id, next.id, dir < 0 ? Infinity : 0);
 }
 
 function addMoment(nom) {
@@ -565,11 +722,9 @@ function moveMoment(id, dir) {
 async function deleteMoment(id) {
   const m = findMoment(id);
   if (!m) return;
-  const live = liveGoalsOf(id);
-  if (!(await ask(t('confirmDeleteMoment', m.nom, live.length)))) return;
+  if (!(await ask(t('confirmDeleteMoment', m.nom, liveGoalsOf(id).length)))) return;
   const now = new Date().toISOString();
-  // Tous les objectifs (même déjà archivés) sont détachés du moment avant sa suppression,
-  // pour respecter la clé étrangère côté base.
+  // Tous les objectifs (même archivés) sont détachés avant la suppression (clé étrangère).
   for (const g of state.goals) {
     if (g.moment_id !== id) continue;
     g.moment_id = null;
@@ -581,21 +736,31 @@ async function deleteMoment(id) {
   commit();
 }
 
+/** Met à jour l'excuse et/ou la note d'un jour. */
+function updateDay(day, patch) {
+  const cur = state.days[day] || { excuse: false, raison: null, note: null };
+  const next = { ...cur, ...patch };
+  setDayLocal(day, next);
+  queue('days', 'upsert', { date: day, excuse: !!next.excuse, raison: next.raison || null, note: next.note || null });
+  commit();
+}
+
 /** Téléchargement d'une sauvegarde JSON complète. */
 function exportData() {
   const checks = [];
   for (const [date, map] of Object.entries(state.checks)) {
-    for (const goal_id of Object.keys(map)) checks.push({ date, goal_id, checked: true });
+    for (const [goal_id, v] of Object.entries(map)) checks.push({ date, goal_id, checked: true, valeur: typeof v === 'number' ? v : null });
   }
   checks.sort((a, b) => a.date.localeCompare(b.date));
+  const days = Object.entries(state.days).map(([date, d]) => ({ date, ...d })).sort((a, b) => a.date.localeCompare(b.date));
   const data = {
-    app: 'Mes Objectifs', version: APP_VERSION, exported_at: new Date().toISOString(),
-    moments: sortedMoments(), goals: state.goals, checks,
+    app: 'My Goals', version: APP_VERSION, exported_at: new Date().toISOString(),
+    moments: sortedMoments(), goals: state.goals, checks, days,
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `mes-objectifs-${todayKey()}.json`;
+  a.download = `my-goals-${todayKey()}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -603,24 +768,20 @@ function exportData() {
 }
 
 /* =====================================================================
-   6. SYNCHRONISATION SUPABASE
+   7. SYNCHRONISATION SUPABASE
    ---------------------------------------------------------------------
-   Principe « local d'abord » :
-     - chaque action modifie l'état local et ajoute une opération dans
-       la file d'attente (outbox) ;
-     - dès qu'on est en ligne et connecté : on ENVOIE la file, puis on
-       RÉCUPÈRE toutes les données du serveur, qui deviennent la référence
-       (les opérations éventuellement encore en attente sont ré-appliquées).
+   « Local d'abord » : chaque action modifie l'état local et s'ajoute à la
+   file d'attente. En ligne et connecté : on ENVOIE la file, puis on
+   RÉCUPÈRE les données du serveur, qui deviennent la référence (les
+   opérations encore en attente sont ré-appliquées par-dessus).
    ===================================================================== */
-
 const syncEnabled = () => !SUPABASE_URL.includes('COLLE_ICI') && !SUPABASE_ANON_KEY.includes('COLLE_ICI')
   && typeof window.supabase !== 'undefined';
 
-let sb = null;          // client Supabase
-let session = null;     // session de connexion courante
+let sb = null;
+let session = null;
 let syncing = false;
 let syncAgain = false;
-// L'état est stocké sous forme de clé de traduction, pour suivre le changement de langue.
 let syncStatus = { kind: 'local', key: 'stLocal', detail: '' };
 let syncTimer = null;
 
@@ -640,10 +801,16 @@ function scheduleSync(delay = 800) {
   syncTimer = setTimeout(syncNow, delay);
 }
 
-/** Une erreur renvoyée par la base (≠ erreur réseau) ? */
+/** Erreur renvoyée par la base (≠ erreur réseau) ? */
 const isDbError = (e) => e && typeof e.code === 'string' && e.code.length > 0;
 
-/** Lit toute une table (par pages de 1000 lignes, limite de Supabase). */
+/**
+ * Base pas encore migrée (colonne ou table inconnue) : on ne jette RIEN,
+ * on garde la file et on affiche qu'une mise à jour SQL est nécessaire.
+ */
+const SCHEMA_CODES = ['PGRST204', 'PGRST205', '42703', '42P01'];
+const isSchemaError = (e) => e && SCHEMA_CODES.includes(e.code);
+
 async function fetchAll(table, build) {
   const size = 1000;
   const all = [];
@@ -657,51 +824,58 @@ async function fetchAll(table, build) {
 }
 
 async function pullRemote() {
-  const [moments, goals, checks] = await Promise.all([
+  const [moments, goals, checks, days] = await Promise.all([
     fetchAll('moments', (q) => q.order('id')),
     fetchAll('goals', (q) => q.order('id')),
     fetchAll('checks', (q) => q.eq('checked', true).order('date').order('goal_id')),
+    fetchAll('days', (q) => q.order('date')),
   ]);
-  return { moments, goals, checks };
+  return { moments, goals, checks, days };
 }
 
 /** Remplace l'état local par celui du serveur, puis ré-applique ce qui reste à envoyer. */
 function applyRemote(r) {
   state.moments = r.moments.map(({ id, nom, ordre }) => ({ id, nom, ordre }));
-  state.goals = r.goals.map(({ id, moment_id, nom, ordre, jours_actifs, created_at, archived_at }) => (
-    { id, moment_id, nom, ordre, jours_actifs, created_at, archived_at }));
+  state.goals = r.goals.map(normGoal);
   state.checks = {};
-  for (const c of r.checks) setCheckLocal(c.date, c.goal_id, true);
+  for (const c of r.checks) setCheckLocal(c.date, c.goal_id, true, c.valeur);
+  state.days = {};
+  for (const d of r.days) setDayLocal(d.date, d);
   Object.values(state.outbox).forEach(applyOp);
 }
 
-/** Transforme une opération en ligne à envoyer à la base. */
+/** Opération → ligne à envoyer. */
 function toRow(op, uid) {
   const r = op.row;
-  if (op.table === 'moments') return { id: r.id, user_id: uid, nom: r.nom, ordre: r.ordre };
-  if (op.table === 'goals') {
-    return {
+  switch (op.table) {
+    case 'moments': return { id: r.id, user_id: uid, nom: r.nom, ordre: r.ordre };
+    case 'goals': return {
       id: r.id, user_id: uid, moment_id: r.moment_id, nom: r.nom, ordre: r.ordre,
-      jours_actifs: r.jours_actifs, created_at: r.created_at, archived_at: r.archived_at,
+      type: r.type || 'check', cible: r.cible ?? null, unite: r.unite ?? null,
+      jours_actifs: r.jours_actifs, fois_semaine: r.fois_semaine ?? null,
+      created_at: r.created_at, archived_at: r.archived_at,
     };
+    case 'days': return { user_id: uid, date: r.date, excuse: !!r.excuse, raison: r.raison ?? null, note: r.note ?? null };
+    default: return { user_id: uid, date: r.date, goal_id: r.goal_id, checked: !!r.checked, valeur: r.valeur ?? null };
   }
-  return { user_id: uid, date: r.date, goal_id: r.goal_id, checked: r.checked };
 }
 
+const CONFLICT = { checks: 'user_id,date,goal_id', days: 'user_id,date' };
+
 /**
- * Envoie un lot. En cas d'erreur de base (ex. clé étrangère après une
- * suppression faite sur un autre appareil), on réessaie ligne par ligne
- * et on corrige / ignore les lignes impossibles pour ne jamais bloquer la file.
+ * Envoie un lot. Si la base refuse une ligne (ex. clé étrangère après une
+ * suppression faite sur un autre appareil), on réessaie ligne par ligne et
+ * on corrige / ignore les lignes impossibles pour ne jamais bloquer la file.
  */
 async function sendBatch(table, rows) {
   if (!rows.length) return;
-  const opts = table === 'checks' ? { onConflict: 'user_id,date,goal_id' } : undefined;
+  const opts = CONFLICT[table] ? { onConflict: CONFLICT[table] } : undefined;
   const { error } = await sb.from(table).upsert(rows, opts);
   if (!error) return;
-  if (!isDbError(error)) throw error; // problème réseau → on réessaiera plus tard
+  if (!isDbError(error) || isSchemaError(error)) throw error;
   for (const row of rows) {
     let { error: e } = await sb.from(table).upsert(row, opts);
-    if (e && !isDbError(e)) throw e;
+    if (e && (!isDbError(e) || isSchemaError(e))) throw e;
     if (e && e.code === '23503' && table === 'goals') {
       ({ error: e } = await sb.from(table).upsert({ ...row, moment_id: null }, opts));
     }
@@ -714,12 +888,12 @@ async function flushOutbox() {
   const entries = Object.entries(state.outbox);
   if (!entries.length) return;
   const uid = session.user.id;
-  const pick = (table, kind) => entries.filter(([, op]) => op.table === table && op.kind === kind)
-    .map(([, op]) => toRow(op, uid));
+  const pick = (table, kind) => entries.filter(([, op]) => op.table === table && op.kind === kind).map(([, op]) => toRow(op, uid));
 
   await sendBatch('moments', pick('moments', 'upsert'));
   await sendBatch('goals', pick('goals', 'upsert'));
   await sendBatch('checks', pick('checks', 'upsert'));
+  await sendBatch('days', pick('days', 'upsert'));
   const delIds = pick('moments', 'delete').map((r) => r.id);
   if (delIds.length) {
     const { error } = await sb.from('moments').delete().in('id', delIds);
@@ -732,6 +906,13 @@ async function flushOutbox() {
   saveState();
 }
 
+function reportSyncError(e) {
+  console.error(e);
+  if (isSchemaError(e)) setSyncStatus('error', 'stSchema');
+  else if (isDbError(e)) setSyncStatus('error', 'stError', e.message || String(e));
+  else setSyncStatus('offline', 'stRetry');
+}
+
 /** Synchronisation complète : envoi puis récupération. */
 async function syncNow() {
   if (!sb || !session) return;
@@ -742,21 +923,17 @@ async function syncNow() {
   setSyncStatus('busy', 'stSyncing');
   try {
     await flushOutbox();
-    const remote = await pullRemote();
-    applyRemote(remote);
+    applyRemote(await pullRemote());
     state.meta.lastSync = Date.now();
     saveState();
     render({ background: true });
     const pending = Object.keys(state.outbox).length;
     setSyncStatus(pending ? 'busy' : 'ok', pending ? 'stPending' : 'stSynced');
   } catch (e) {
-    console.error(e);
     failed = true;
-    if (isDbError(e)) setSyncStatus('error', 'stError', e.message || String(e));
-    else setSyncStatus('offline', 'stRetry');
+    reportSyncError(e);
   } finally {
     syncing = false;
-    // Nouvel essai : rapide si des modifs sont arrivées pendant la synchro, espacé après un échec.
     if (syncAgain || Object.keys(state.outbox).length) { syncAgain = false; scheduleSync(failed ? 30000 : 1500); }
   }
 }
@@ -766,16 +943,16 @@ function queueSnapshot() {
   state.moments.forEach((m) => queue('moments', 'upsert', m));
   state.goals.forEach((g) => queue('goals', 'upsert', g));
   for (const [date, map] of Object.entries(state.checks)) {
-    for (const goal_id of Object.keys(map)) queue('checks', 'upsert', { date, goal_id, checked: true });
+    for (const [goal_id, v] of Object.entries(map)) queue('checks', 'upsert', { date, goal_id, checked: true, valeur: typeof v === 'number' ? v : null });
   }
+  for (const [date, d] of Object.entries(state.days)) queue('days', 'upsert', { date, ...d });
 }
 
 /**
- * Appelé quand une session est disponible.
- * Première connexion de ce compte sur cet appareil :
- *   - si le compte est vide côté serveur → on y envoie les données locales ;
- *   - si l'appareil n'a encore rien de personnel → on prend les données du serveur ;
- *   - sinon → on fusionne (envoi des données locales puis récupération).
+ * Première connexion d'un compte sur cet appareil :
+ *  - compte vide côté serveur → on y envoie les données locales ;
+ *  - appareil sans données personnelles → on prend celles du serveur ;
+ *  - sinon → fusion (envoi puis récupération).
  */
 let handlingSession = false;
 async function handleSession() {
@@ -783,19 +960,17 @@ async function handleSession() {
   const uid = session.user.id;
   if (state.meta.ownerId === uid) { syncNow(); return; }
   if (!navigator.onLine) { setSyncStatus('offline', 'stOffline'); return; }
-
   handlingSession = true;
   setSyncStatus('busy', 'stFirstSync');
   try {
     if (state.meta.ownerId && state.meta.ownerId !== uid) {
-      // Un autre compte était utilisé sur cet appareil : on repart de zéro.
       state = seedDefaults(emptyState());
       state.meta.welcomeDone = true;
     }
     const remote = await pullRemote();
     const remoteEmpty = !remote.moments.length && !remote.goals.length;
+    state.outbox = {};
     if (!remoteEmpty && state.meta.pristine) {
-      state.outbox = {};
       applyRemote(remote);
       state.meta.ownerId = uid;
       state.meta.lastSync = Date.now();
@@ -803,7 +978,6 @@ async function handleSession() {
       render({ background: true });
       setSyncStatus('ok', 'stSynced');
     } else {
-      state.outbox = {};
       queueSnapshot();
       state.meta.ownerId = uid;
       saveState();
@@ -812,14 +986,12 @@ async function handleSession() {
     }
     toast(t('dataSynced'));
   } catch (e) {
-    console.error(e);
-    setSyncStatus('error', 'stError', e.message || String(e));
+    reportSyncError(e);
   } finally {
     handlingSession = false;
   }
 }
 
-/** Initialise Supabase et écoute les changements de session. */
 async function initSupabase() {
   if (!syncEnabled()) {
     setSyncStatus('local', typeof window.supabase === 'undefined' && !SUPABASE_URL.includes('COLLE_ICI') ? 'stNoClient' : 'stLocal');
@@ -841,7 +1013,6 @@ async function initSupabase() {
   });
   const { data } = await sb.auth.getSession();
   session = data.session;
-  // Nettoie l'URL après un retour de lien magique.
   if (location.hash.includes('access_token') || location.search.includes('code=')) {
     history.replaceState(null, '', location.pathname);
   }
@@ -852,33 +1023,28 @@ async function initSupabase() {
 }
 
 /* =====================================================================
-   7. RENDU
+   8. RENDU
    ===================================================================== */
-
-/** État de l'interface (non sauvegardé). */
 const ui = {
-  day: todayKey(),          // jour affiché dans l'écran « Aujourd'hui »
-  month: { y: new Date().getFullYear(), m: new Date().getMonth() }, // mois du calendrier/stats
-  edit: false,              // mode édition des objectifs
-  adding: null,             // id du moment dont le champ « Ajouter » est ouvert
-  addingMoment: false,      // champ « Ajouter un moment » ouvert
+  day: todayKey(),
+  month: { y: new Date().getFullYear(), m: new Date().getMonth() },
+  edit: false,
+  adding: null,          // id du moment dont le champ « Ajouter » est ouvert
+  addingMoment: false,
   tab: 'today',
-  goalSheet: null,          // id de l'objectif ouvert dans la fenêtre d'options
-  focusAdd: false,          // donner le focus au champ d'ajout au prochain rendu
-  justChecked: null,        // id de l'objectif qui vient d'être coché (petite animation)
+  goalSheet: null,
+  focusAdd: false,
 };
 
-const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches;
-
 /**
- * Ré-affiche tous les écrans.
- * Un rendu « en arrière-plan » (après une synchro) est reporté si
- * l'utilisateur est en train de taper dans un champ.
+ * Ré-affiche tout. Un rendu « en arrière-plan » (après une synchro) est
+ * reporté si l'utilisateur est en train de saisir dans un champ.
  */
 let renderPending = false;
 function render(opts = {}) {
   const active = document.activeElement;
-  if (opts.background && active && active.tagName === 'INPUT' && $('#app').contains(active)) {
+  if (opts.background && active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')
+      && (active.closest('#app') || active.closest('dialog'))) {
     renderPending = true;
     return;
   }
@@ -889,7 +1055,6 @@ function render(opts = {}) {
   renderStats();
   if (ui.goalSheet && $('#dlg-goal').open) renderGoalSheet();
   if (!opts.background && $('#dlg-settings').open) renderSettings();
-  ui.justChecked = null;
 }
 
 /** Textes fixes de la page (titre, onglets, sélecteur de langue). */
@@ -908,7 +1073,6 @@ function renderChrome() {
   dot.title = syncLabel();
 }
 
-/** Change la langue de l'interface (mémorisée sur cet appareil). */
 function setLang(lang) {
   if (!I18N[lang] || lang === LANG) return;
   LANG = lang;
@@ -916,107 +1080,110 @@ function setLang(lang) {
   render();
 }
 
-/* ---------- Icônes SVG (petites, inline) ---------- */
+/* ---------- Icônes linéaires (style Lucide) ---------- */
+const svg = (d, w = 2) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICON = {
-  left: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  left: svg('<path d="m15 18-6-6 6-6"/>'),
+  right: svg('<path d="m9 18 6-6-6-6"/>'),
+  up: svg('<path d="m18 15-6-6-6 6"/>'),
+  down: svg('<path d="m6 9 6 6 6-6"/>'),
+  check: svg('<path d="M20 6 9 17l-5-5"/>', 2.5),
+  more: svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
+  trash: svg('<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', 1.75),
+  pencil: svg('<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 1.75),
+  close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  pause: svg('<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>', 1.75),
 };
 
-/** Résumé des jours actifs : « Mon · Wed · Fri ». */
-function daysLabel(g) {
-  if (!Array.isArray(g.jours_actifs) || !g.jours_actifs.length || g.jours_actifs.length === 7) return '';
+/** Libellé de fréquence : « Lun · Mer · Ven » ou « 3× par semaine ». */
+function freqLabel(g) {
+  if (isWeekly(g)) return t('perWeek', g.fois_semaine);
+  if (!g.jours_actifs || g.jours_actifs.length === 7) return '';
   const names = t('dayShort');
   return [...g.jours_actifs].sort().map((d) => names[d - 1]).join(' · ');
 }
 
-/** Couleur selon un pourcentage (mêmes seuils que le calendrier). */
-const pctColor = (p) => (p >= 100 ? 'var(--full)' : p >= 50 ? 'var(--mid)' : p > 0 ? 'var(--low-strong)' : 'var(--zero)');
-
-/** Anneau SVG dessiné à la main : un cercle de fond + un arc proportionnel. */
-function ring(pct, size, stroke, inner = '', color = null) {
+/** Anneau SVG fait main : fond + arc proportionnel. */
+function ring(pct, size, stroke, inner = '') {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const dash = Math.max(0, Math.min(1, pct / 100)) * c;
   const h = size / 2;
-  return `<svg class="ring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${Math.round(pct)} %">
+  return `<svg class="ring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${Math.round(pct)}%">
     <circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${stroke}"/>
-    ${pct > 0 ? `<circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${color || pctColor(pct)}" stroke-width="${stroke}"
-      stroke-linecap="round" stroke-dasharray="${dash} ${c}" transform="rotate(-90 ${h} ${h})"/>` : ''}
+    ${pct > 0 ? `<circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${stroke}"
+      stroke-dasharray="${dash} ${c}" transform="rotate(-90 ${h} ${h})"/>` : ''}
     ${inner}
   </svg>`;
 }
+
+const pctText = (r) => (r == null ? '—' : `${Math.round(r * 100)}%`);
 
 /* ---------- Écran 1 : Aujourd'hui ---------- */
 function renderToday() {
   const day = ui.day;
   const today = todayKey();
-  const { done, total } = dayStats(day);
-  const pct = total ? Math.round((done / total) * 100) : 0;
+  const st = dayStats(day);
+  const pct = st.total ? Math.round((st.score / st.total) * 100) : 0;
+  const info = dayInfo(day);
 
-  // Moments à afficher (+ un groupe « Sans moment » si des objectifs actifs n'en ont plus).
   const groups = sortedMoments().map((m) => ({ moment: m, goals: liveGoalsOf(m.id) }));
   const orphans = state.goals.filter((g) => !g.archived_at && !findMoment(g.moment_id));
   if (orphans.length) groups.push({ moment: null, goals: orphans.sort(byOrder) });
 
   let eyebrow;
-  if (day === today) eyebrow = `<span class="eyebrow">${t('today')}</span>`;
-  else if (day === addDays(today, -1)) eyebrow = `<span class="eyebrow">${t('yesterday')}</span> · <button class="link" data-action="go-today">${t('backToToday')}</button>`;
+  if (day === today) eyebrow = t('today');
+  else if (day === addDays(today, -1)) eyebrow = `${t('yesterday')} · <button class="link" data-action="go-today">${t('backToToday')}</button>`;
   else eyebrow = `<button class="link" data-action="go-today">${t('backToToday')}</button>`;
 
-  const status = !total ? t('noGoalsToday') : pct === 100 ? t('allDone') : t('goalsDone', done, total);
+  const summary = st.excused
+    ? `<div class="summary excused">
+        <div class="summary-top"><span class="label">${t('excusedDay')}</span><span class="summary-val muted">—</span></div>
+        <div class="bar hatched"></div>
+        <div class="summary-sub">${esc(info.raison || '')}${info.raison ? ' · ' : ''}${t('excusedHint')}</div>
+      </div>`
+    : `<div class="summary">
+        <div class="summary-top"><span class="label">${t('dailyCompletion')}</span><span class="summary-val">${st.total ? pct : '—'}${st.total ? '<small>%</small>' : ''}</span></div>
+        <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+        <div class="summary-sub">${st.total ? `${t('dayCount', st.full, st.total)} · ${pct} %` : t('noGoalsToday')}</div>
+      </div>`;
 
   let html = `
     <div class="day-nav">
-      <button class="icon-btn round" data-action="prev-day" aria-label="${t('prevDay')}">${ICON.left}</button>
+      <button class="icon-btn" data-action="prev-day" aria-label="${t('prevDay')}">${ICON.left}</button>
       <div class="day-title">
-        <div class="day-sub">${eyebrow}</div>
+        <div class="eyebrow">${eyebrow}</div>
         <h1>${esc(formatLongDate(day))}</h1>
       </div>
-      <button class="icon-btn round" data-action="next-day" aria-label="${t('nextDay')}" ${day >= today ? 'disabled' : ''}>${ICON.right}</button>
+      <button class="icon-btn" data-action="next-day" aria-label="${t('nextDay')}" ${day >= today ? 'disabled' : ''}>${ICON.right}</button>
     </div>
-
-    <div class="hero ${pct === 100 && total ? 'complete' : ''}">
-      <div class="hero-main">
-        <div class="hero-pct">${pct}<span>%</span></div>
-        <div class="hero-sub">${status}</div>
-        <div class="progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
-        <div class="hero-count"><strong>${done}/${total}</strong> — ${pct} %</div>
-      </div>
-      <div class="hero-ring">${ring(pct, 92, 9, '', pct === 100 ? 'var(--full)' : 'var(--accent)')}</div>
-    </div>
-
+    ${summary}
     <div class="toolbar">
-      <button class="pill ${ui.edit ? 'active' : ''}" data-action="toggle-edit">
-        ${ui.edit ? `${ICON.check} ${t('done')}` : `${ICON.pencil} ${t('edit')}`}
-      </button>
+      <button class="btn btn-sm" data-action="${st.excused ? 'unexcuse' : 'excuse'}">${ICON.pause}${st.excused ? t('removeExcuse') : t('excuseDay')}</button>
+      <button class="btn btn-sm ${ui.edit ? 'active' : ''}" data-action="toggle-edit">${ui.edit ? `${ICON.check}${t('done')}` : `${ICON.pencil}${t('edit')}`}</button>
     </div>`;
 
+  let hasWeekly = false;
   for (const { moment, goals } of groups) {
     const mid = moment ? moment.id : '';
-    // Hors mode édition : seuls les objectifs actifs ce jour-là.
-    const shown = ui.edit ? goals : goals.filter((g) => goalActiveOn(g, day));
+    const shown = ui.edit ? goals : goals.filter((g) => goalVisibleOn(g, day));
+    if (shown.some(isWeekly)) hasWeekly = true;
     const items = shown.map((g) => renderGoalRow(g, day)).join('');
-    const doneHere = shown.filter((g) => isChecked(day, g.id)).length;
+    const counted = shown.filter((g) => goalActiveOn(g, day));
+    const doneHere = counted.filter((g) => fracOf(g, day) >= 1 - EPS).length;
 
     html += `<section class="moment">
       <header class="moment-head">
         ${ui.edit && moment ? `
-          <input class="inline-input moment-name" data-rename-moment="${mid}" value="${esc(moment.nom)}" aria-label="${t('momentName')}" enterkeyhint="done">
+          <input class="input moment-name" data-rename-moment="${mid}" value="${esc(moment.nom)}" aria-label="${t('momentName')}" enterkeyhint="done">
           <div class="mini-actions">
-            <button class="icon-btn" data-action="moment-up" data-id="${mid}" aria-label="${t('moveUp')}">${ICON.up}</button>
-            <button class="icon-btn" data-action="moment-down" data-id="${mid}" aria-label="${t('moveDown')}">${ICON.down}</button>
-            <button class="icon-btn danger" data-action="moment-delete" data-id="${mid}" aria-label="${t('deleteMoment')}">${ICON.trash}</button>
+            <button class="icon-btn sm" data-action="moment-up" data-id="${mid}" aria-label="${t('moveUp')}">${ICON.up}</button>
+            <button class="icon-btn sm" data-action="moment-down" data-id="${mid}" aria-label="${t('moveDown')}">${ICON.down}</button>
+            <button class="icon-btn sm danger" data-action="moment-delete" data-id="${mid}" aria-label="${t('deleteMoment')}">${ICON.trash}</button>
           </div>`
         : `<h2>${esc(moment ? moment.nom : t('noMoment'))}</h2>
-           ${shown.length ? `<span class="moment-count">${doneHere}/${shown.length}</span>` : ''}`}
+           ${counted.length ? `<span class="moment-count">${doneHere}/${counted.length}</span>` : ''}`}
       </header>
       <ul class="goals">${items || (ui.edit ? '' : `<li class="empty">${t('nothingPlanned')}</li>`)}</ul>
       ${moment ? renderAddGoal(mid) : ''}
@@ -1026,17 +1193,24 @@ function renderToday() {
   if (ui.edit) {
     html += ui.addingMoment
       ? `<form class="add-form add-moment" data-form="add-moment">
-          <input id="add-moment-input" class="inline-input" placeholder="${t('momentPlaceholder')}" enterkeyhint="done" autocomplete="off">
+          <input id="add-moment-input" class="input" placeholder="${t('momentPlaceholder')}" enterkeyhint="done" autocomplete="off">
           <button class="btn btn-primary">${t('addBtn')}</button>
           <button type="button" class="icon-btn" data-action="cancel-add-moment" aria-label="${t('cancel')}">${ICON.close}</button>
         </form>`
-      : `<button class="btn btn-dashed full" data-action="add-moment">${t('addMoment')}</button>`;
+      : `<button class="btn btn-dashed full" data-action="add-moment">${ICON.plus}${t('addMoment')}</button>`;
     html += `<p class="hint">${t('hint')}</p>`;
+  } else if (hasWeekly) {
+    html += `<p class="hint">${t('weeklyNotCounted')}</p>`;
   }
+
+  // Note du jour
+  html += `<section class="note-block">
+    <label class="label" for="note-input">${t('note')}</label>
+    <textarea id="note-input" class="input note" data-note-day="${day}" maxlength="280" rows="2" placeholder="${t('notePlaceholder')}">${esc(info?.note || '')}</textarea>
+  </section>`;
 
   $('#view-today').innerHTML = html;
 
-  // Focus uniquement juste après l'ouverture d'un champ ou un ajout (évite d'ouvrir le clavier à chaque coche).
   if (ui.focusAdd) {
     ui.focusAdd = false;
     if (ui.adding) $(`#add-input-${CSS.escape(ui.adding)}`)?.focus();
@@ -1045,47 +1219,66 @@ function renderToday() {
 }
 
 function renderGoalRow(g, day) {
-  const active = goalActiveOn(g, day);
-  const checked = isChecked(day, g.id);
-  const tag = daysLabel(g);
+  const visible = goalVisibleOn(g, day);
+  const f = fracOf(g, day);
+  const done = f >= 1 - EPS;
+  const freq = freqLabel(g);
+
   if (ui.edit) {
-    return `<li class="goal editing ${active ? '' : 'inactive'}">
-      <input class="inline-input" data-rename-goal="${g.id}" value="${esc(g.nom)}" aria-label="${t('goalName')}" enterkeyhint="done">
+    const meta = [freq, isNumber(g) ? `${t('target')} ${fmt(g.cible)}${g.unite ? ` ${g.unite}` : ''}` : '', visible ? '' : t('inactiveDay')].filter(Boolean).join(' · ');
+    return `<li class="goal editing ${visible ? '' : 'inactive'}">
+      <input class="input" data-rename-goal="${g.id}" value="${esc(g.nom)}" aria-label="${t('goalName')}" enterkeyhint="done">
       <div class="mini-actions">
-        <button class="icon-btn" data-action="goal-up" data-id="${g.id}" aria-label="${t('moveUp')}">${ICON.up}</button>
-        <button class="icon-btn" data-action="goal-down" data-id="${g.id}" aria-label="${t('moveDown')}">${ICON.down}</button>
-        <button class="icon-btn" data-action="goal-menu" data-id="${g.id}" aria-label="${t('options')}">${ICON.more}</button>
+        <button class="icon-btn sm" data-action="goal-up" data-id="${g.id}" aria-label="${t('moveUp')}">${ICON.up}</button>
+        <button class="icon-btn sm" data-action="goal-down" data-id="${g.id}" aria-label="${t('moveDown')}">${ICON.down}</button>
+        <button class="icon-btn sm" data-action="goal-menu" data-id="${g.id}" aria-label="${t('options')}">${ICON.more}</button>
       </div>
-      ${tag || !active ? `<div class="goal-meta">${tag ? esc(tag) : ''}${!active ? `${tag ? ' · ' : ''}${t('inactiveDay')}` : ''}</div>` : ''}
+      ${meta ? `<div class="goal-meta">${esc(meta)}</div>` : ''}
     </li>`;
   }
-  return `<li class="goal ${checked ? 'done' : ''} ${ui.justChecked === g.id && checked ? 'pop' : ''}">
-    <button class="goal-check" data-action="toggle" data-id="${g.id}" role="checkbox" aria-checked="${checked}">
-      <span class="box">${ICON.check}</span>
+
+  const metas = [];
+  if (isNumber(g)) metas.push(t('valueOf', fmt(valueOf(g, day)), fmt(g.cible), g.unite || ''));
+  if (isWeekly(g)) {
+    const wp = weekProgress(g, day);
+    metas.push(t('thisWeek', fmt(wp.done), wp.target));
+  } else if (freq) metas.push(freq);
+
+  // Case : carré pour « à cocher », petit anneau de progression pour « chiffré ».
+  const box = isNumber(g)
+    ? `<span class="box ring-box ${done ? 'full' : ''}">${done ? ICON.check : ring(f * 100, 24, 3)}</span>`
+    : `<span class="box">${ICON.check}</span>`;
+
+  return `<li class="goal ${done ? 'done' : ''} ${isNumber(g) ? 'numeric' : ''} ${isWeekly(g) ? 'weekly' : ''}">
+    <button class="goal-check" data-action="toggle" data-id="${g.id}" role="checkbox" aria-checked="${done}">
+      ${box}
       <span class="goal-text">
         <span class="goal-name">${esc(g.nom)}</span>
-        ${tag ? `<span class="goal-meta">${esc(tag)}</span>` : ''}
+        ${metas.length ? `<span class="goal-meta">${esc(metas.join(' · '))}</span>` : ''}
       </span>
     </button>
+    ${isNumber(g) ? `<label class="value-field">
+      <input class="input value" type="number" inputmode="decimal" min="0" step="any" data-value-goal="${g.id}" value="${valueOf(g, day) || ''}" placeholder="0" aria-label="${t('value')} ${esc(g.nom)}">
+      ${g.unite ? `<span>${esc(g.unite)}</span>` : ''}
+    </label>` : ''}
   </li>`;
 }
 
 function renderAddGoal(mid) {
   if (ui.adding === mid) {
     return `<form class="add-form" data-form="add-goal" data-moment="${mid}">
-      <input id="add-input-${mid}" class="inline-input" placeholder="${t('goalName')}" enterkeyhint="done" autocomplete="off">
+      <input id="add-input-${mid}" class="input" placeholder="${t('goalName')}" enterkeyhint="done" autocomplete="off">
       <button class="btn btn-primary">${t('ok')}</button>
       <button type="button" class="icon-btn" data-action="cancel-add" aria-label="${t('close')}">${ICON.close}</button>
     </form>`;
   }
-  return `<button class="add-btn" data-action="add-goal" data-moment="${mid}">${t('add')}</button>`;
+  return `<button class="add-btn" data-action="add-goal" data-moment="${mid}">${ICON.plus}${t('add')}</button>`;
 }
 
-/* ---------- Écran 2 : Calendrier ---------- */
+/* ---------- Écran 2 : Calendrier (heatmap) ---------- */
 function renderCalendar() {
   const { y, m } = ui.month;
-  const first = new Date(y, m, 1);
-  const offset = (first.getDay() + 6) % 7; // lundi en premier
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7; // lundi en premier
   const days = new Date(y, m + 1, 0).getDate();
   const today = todayKey();
   const now = new Date();
@@ -1096,94 +1289,150 @@ function renderCalendar() {
   for (let d = 1; d <= days; d++) {
     const day = dk(new Date(y, m, d));
     const lvl = dayLevel(day);
-    const { done, total } = lvl === 'future' ? { done: 0, total: 0 } : dayStats(day);
-    const label = lvl === 'future' ? `${d}` : `${d} — ${done}/${total}`;
-    cells += `<button class="cal-day lvl-${lvl} ${day === today ? 'today' : ''} ${day === ui.day ? 'selected' : ''}"
-      data-action="open-day" data-day="${day}" ${lvl === 'future' ? 'disabled' : ''} aria-label="${label}">${d}</button>`;
+    const note = dayInfo(day)?.note;
+    let label = String(d);
+    if (lvl === 'excused') label += ` — ${t('excused')}`;
+    else if (lvl !== 'future' && lvl !== 'none') { const s = dayStats(day); label += ` — ${Math.round((s.score / s.total) * 100)}%`; }
+    cells += `<button class="cal-day lvl-${lvl} ${day === today ? 'today' : ''} ${day === ui.day ? 'selected' : ''} ${note ? 'has-note' : ''}"
+      data-action="open-day" data-day="${day}" ${lvl === 'future' ? 'disabled' : ''} aria-label="${esc(label)}">${d}</button>`;
   }
 
   $('#view-calendar').innerHTML = `
-    <div class="month-nav">
-      <button class="icon-btn round" data-action="prev-month" aria-label="‹">${ICON.left}</button>
-      <div class="month-title">
+    <div class="view-head">
+      <button class="icon-btn" data-action="prev-month" aria-label="‹">${ICON.left}</button>
+      <div class="view-title">
+        <div class="eyebrow">${y}${isCurrentMonth ? '' : ` · <button class="link" data-action="this-month">${t('thisMonth')}</button>`}</div>
         <h2>${monthName(m)}</h2>
-        <div class="day-sub">${isCurrentMonth ? y : `${y} · <button class="link" data-action="this-month">${t('thisMonth')}</button>`}</div>
       </div>
-      <button class="icon-btn round" data-action="next-month" aria-label="›">${ICON.right}</button>
+      <button class="icon-btn" data-action="next-month" aria-label="›">${ICON.right}</button>
     </div>
     <div class="card">
       <div class="cal-grid">${cells}</div>
       <div class="legend">
-        <span><i class="lvl-zero"></i>0%</span>
-        <span><i class="lvl-low"></i>1–49%</span>
-        <span><i class="lvl-mid"></i>50–99%</span>
-        <span><i class="lvl-full"></i>100%</span>
+        <span class="legend-scale">${t('less')}
+          <i class="lvl-l0"></i><i class="lvl-l1"></i><i class="lvl-l2"></i><i class="lvl-l3"></i><i class="lvl-l4"></i><i class="lvl-l5"></i>
+        ${t('more')}</span>
+        <span><i class="lvl-excused"></i>${t('excused')}</span>
       </div>
-    </div>`;
+    </div>
+    ${renderDayDetail(ui.day)}`;
+}
+
+/** Détail du jour sélectionné dans le calendrier (taux, excuse, note). */
+function renderDayDetail(day) {
+  const st = dayStats(day);
+  const info = dayInfo(day);
+  let status;
+  if (day > todayKey()) status = t('future');
+  else if (st.excused) status = `${t('excusedDay')}${info.raison ? ` · ${esc(info.raison)}` : ''}`;
+  else if (!st.total) status = t('noGoals');
+  else status = `${Math.round((st.score / st.total) * 100)}% · ${t('dayCount', st.full, st.total)}`;
+  return `<div class="card day-detail">
+    <div class="day-detail-head">
+      <div>
+        <div class="day-detail-date">${esc(formatLongDate(day))}</div>
+        <div class="muted small tnum">${status}</div>
+      </div>
+      <button class="btn btn-sm mobile-only" data-action="go-day" data-day="${day}">${t('openDay')}${ICON.right}</button>
+    </div>
+    <div class="day-detail-note ${info?.note ? '' : 'muted'}">${info?.note ? esc(info.note) : t('noNote')}</div>
+  </div>`;
 }
 
 /* ---------- Écran 3 : Statistiques ---------- */
-function monthMessage(p) {
-  if (p >= 100) return t('msgPerfect');
-  if (p >= 80) return t('msgGreat');
-  if (p >= 50) return t('msgOk');
-  return t('msgLow');
-}
-
 function renderStats() {
   const { y, m } = ui.month;
   const st = monthStats(y, m);
+  const prevDate = new Date(y, m - 1, 1);
+  const prev = monthStats(prevDate.getFullYear(), prevDate.getMonth());
   const s = streaks();
   const label = `${monthName(m)} ${y}`;
+  const rateLabel = t('rateLabel', monthName(m).toLowerCase());
 
-  let main;
-  if (!st.total) {
-    main = `<div class="donut-wrap">${ring(0, 200, 16,
-      `<text x="100" y="112" text-anchor="middle" class="ring-big muted">—</text>`)}
-      <p class="donut-msg muted">${st.elapsed ? t('noGoalsPeriod') : t('notStarted')}</p></div>`;
-  } else {
-    const p = (st.done / st.total) * 100;
-    main = `<div class="donut-wrap">
-      ${ring(p, 200, 16, `<text x="100" y="106" text-anchor="middle" class="ring-big">${Math.round(p)}%</text>
-        <text x="100" y="134" text-anchor="middle" class="ring-small">${st.done} / ${st.total}</text>`)}
-      <p class="donut-msg">${monthMessage(p)}</p>
-      <p class="muted small">${t('checkedOver', st.elapsed)}</p>
-    </div>`;
+  // Taux du mois + comparaison au mois précédent
+  let delta = `<span class="muted">${t('noPrev')}</span>`;
+  if (st.rate != null && prev.rate != null) {
+    const dlt = Math.round((st.rate - prev.rate) * 100);
+    const sign = dlt > 0 ? '+' : dlt < 0 ? '−' : '±';
+    delta = `<span class="delta ${dlt > 0 ? 'up' : dlt < 0 ? 'down' : ''}">${t('vsPrev', `${sign}${Math.abs(dlt)}`, monthName(prevDate.getMonth()).toLowerCase())}</span>`;
   }
 
-  // Un petit anneau par objectif ayant compté au moins un jour ce mois-ci.
+  const main = st.rate == null
+    ? `<div class="metric-empty muted">${st.elapsed || st.excused ? t('noData') : t('notStarted')}</div>`
+    : `<div class="metric">
+        <div class="metric-text">
+          <div class="label">${esc(rateLabel)}</div>
+          <div class="metric-val tnum">${Math.round(st.rate * 100)}<small>%</small></div>
+          <div class="small">${delta}</div>
+        </div>
+        ${ring(st.rate * 100, 96, 6)}
+      </div>
+      <div class="kpis">
+        <div><div class="label">${t('completedOf')}</div><div class="kpi tnum">${fmt(st.score, 0)} / ${fmt(st.possible, 0)}</div></div>
+        <div><div class="label">${t('activeDays')}</div><div class="kpi tnum">${st.elapsed}</div></div>
+        <div><div class="label">${t('excusedDays')}</div><div class="kpi tnum">${st.excused}</div></div>
+      </div>`;
+
+  // Taux par jour de la semaine (barres horizontales)
+  const wd = t('dayShort').map((name, i) => {
+    const w = st.weekday[i];
+    const r = w.possible ? w.score / w.possible : null;
+    return `<div class="wd-row">
+      <span class="wd-name">${name}</span>
+      <span class="wd-bar"><span style="width:${r == null ? 0 : Math.round(r * 100)}%"></span></span>
+      <span class="wd-val tnum">${pctText(r)}</span>
+    </div>`;
+  }).join('');
+
+  // Par objectif
   const goals = state.goals.filter((g) => st.perGoal.has(g.id)).sort((a, b) => {
     const ma = findMoment(a.moment_id)?.ordre ?? 99, mb = findMoment(b.moment_id)?.ordre ?? 99;
     return (a.archived_at ? 1 : 0) - (b.archived_at ? 1 : 0) || ma - mb || a.ordre - b.ordre;
   });
-  const goalRings = goals.map((g) => {
-    const { done, total } = st.perGoal.get(g.id);
-    const p = (done / total) * 100;
-    return `<div class="goal-stat ${g.archived_at ? 'archived' : ''}">
-      ${ring(p, 58, 7, `<text x="29" y="33.5" text-anchor="middle" class="ring-mini">${Math.round(p)}%</text>`)}
-      <div class="goal-stat-text">
-        <div class="goal-stat-name">${esc(g.nom)}${g.archived_at ? ` <span class="badge">${t('archived')}</span>` : ''}</div>
-        <div class="muted small">${t('daysOf', done, total)}</div>
+  const rows = goals.map((g) => {
+    const p = st.perGoal.get(g.id);
+    const r = p.possible > EPS ? p.score / p.possible : 0;
+    const detail = isWeekly(g) ? t('sessionsOf', fmt(p.count), fmt(p.possible, 0)) : t('daysOf', p.full, p.days);
+    return `<div class="goal-row ${g.archived_at ? 'archived' : ''}">
+      ${ring(r * 100, 32, 3.5)}
+      <div class="goal-row-text">
+        <div class="goal-row-name">${esc(g.nom)}${g.archived_at ? ` <span class="badge">${t('archived')}</span>` : ''}</div>
+        <div class="muted small tnum">${detail}</div>
       </div>
+      <div class="goal-row-val tnum">${Math.round(r * 100)}%</div>
     </div>`;
   }).join('');
 
-  $('#view-stats').innerHTML = `
-    <div class="month-nav stats-nav">
-      <button class="icon-btn round" data-action="prev-month" aria-label="‹">${ICON.left}</button>
-      <div class="month-title">
-        <h2>${t('overview')}</h2>
-        <div class="day-sub">${label}</div>
+  // Totaux cumulés des objectifs chiffrés
+  const numeric = state.goals.filter((g) => isNumber(g) && (allTimeTotal(g) > 0 || !g.archived_at));
+  const totals = numeric.map((g) => `<div class="total-row">
+      <div class="goal-row-name">${esc(g.nom)}</div>
+      <div class="total-vals tnum">
+        <span><span class="label">${t('thisMonthShort')}</span>${fmtAmount(st.monthTotals.get(g.id) || 0, g.unite)}</span>
+        <span><span class="label">${t('total')}</span><strong>${fmtAmount(allTimeTotal(g), g.unite)}</strong></span>
       </div>
-      <button class="icon-btn round" data-action="next-month" aria-label="›">${ICON.right}</button>
+    </div>`).join('');
+
+  $('#view-stats').innerHTML = `
+    <div class="view-head">
+      <button class="icon-btn" data-action="prev-month" aria-label="‹">${ICON.left}</button>
+      <div class="view-title">
+        <div class="eyebrow">${t('tabStats')}</div>
+        <h2>${label}</h2>
+      </div>
+      <button class="icon-btn" data-action="next-month" aria-label="›">${ICON.right}</button>
     </div>
     <div class="card">${main}</div>
-    <div class="streaks">
-      <div class="tile"><div class="tile-label">${t('currentStreak')}</div><div class="tile-num">${s.current}<span>🔥</span></div><div class="muted small">${t('streakSub')}</div></div>
-      <div class="tile"><div class="tile-label">${t('bestStreak')}</div><div class="tile-num">${s.best}<span>🏆</span></div><div class="muted small">${t('bestSub')}</div></div>
+    <div class="kpis two">
+      <div class="card"><div class="label">${t('currentStreak')}</div><div class="kpi big tnum">${t('days', s.current)}</div></div>
+      <div class="card"><div class="label">${t('bestStreak')}</div><div class="kpi big tnum">${t('days', s.best)}</div></div>
     </div>
+    <p class="hint">${t('streakNote')}</p>
+    <h3 class="section-title">${t('byWeekday')}</h3>
+    <div class="card wd">${wd}</div>
     <h3 class="section-title">${t('perGoal')}</h3>
-    <div class="goal-stats">${goalRings || `<p class="muted">${t('noDataMonth')}</p>`}</div>`;
+    <div class="card list">${rows || `<p class="muted small">${t('noData')}</p>`}</div>
+    ${totals ? `<h3 class="section-title">${t('totals')}</h3><div class="card list">${totals}</div>` : ''}`;
 }
 
 /* ---------- Fenêtre : options d'un objectif ---------- */
@@ -1193,42 +1442,87 @@ function openGoalSheet(id) {
   $('#dlg-goal').showModal();
 }
 
+function freqOf(g) { return isWeekly(g) ? 'weekly' : g.jours_actifs ? 'days' : 'daily'; }
+
 function renderGoalSheet() {
   const g = findGoal(ui.goalSheet);
   if (!g) { $('#dlg-goal').close(); return; }
-  const days = Array.isArray(g.jours_actifs) && g.jours_actifs.length ? g.jours_actifs : null;
+  const freq = freqOf(g);
+  const seg = (action, value, cur, labelKey) => `<button class="${value === cur ? 'on' : ''}" data-action="${action}" data-id="${g.id}" data-value="${value}">${t(labelKey)}</button>`;
   const options = sortedMoments().map((m) => `<option value="${m.id}" ${m.id === g.moment_id ? 'selected' : ''}>${esc(m.nom)}</option>`).join('');
+
   $('#goal-body').innerHTML = `
     <div class="sheet-head">
       <h2>${t('goal')}</h2>
       <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
     </div>
-    <label class="field">${t('name')}
-      <input class="inline-input" data-rename-goal="${g.id}" value="${esc(g.nom)}" enterkeyhint="done">
+    <label class="field"><span class="label">${t('name')}</span>
+      <input class="input" data-rename-goal="${g.id}" value="${esc(g.nom)}" enterkeyhint="done">
     </label>
-    <label class="field">${t('moment')}
-      <select class="inline-input" data-goal-moment="${g.id}">${options}</select>
+    <label class="field"><span class="label">${t('moment')}</span>
+      <select class="input" data-goal-moment="${g.id}">${options}</select>
     </label>
-    <div class="field">${t('activeDays')}
-      <div class="chips">
-        <button class="chip ${days ? '' : 'on'}" data-action="days-all" data-id="${g.id}">${t('everyDay')}</button>
-        ${t('dayShort').map((d, i) => `<button class="chip ${days && days.includes(i + 1) ? 'on' : ''}" data-action="days-toggle" data-id="${g.id}" data-day="${i + 1}">${d}</button>`).join('')}
-      </div>
+
+    <div class="field"><span class="label">${t('type')}</span>
+      <div class="segmented">${seg('set-type', 'check', g.type, 'typeCheck')}${seg('set-type', 'number', g.type, 'typeNumber')}</div>
+      ${g.type === 'number' ? `<div class="field-row">
+        <label><span class="label">${t('target')}</span><input class="input tnum" type="number" inputmode="decimal" min="0" step="any" data-goal-cible="${g.id}" value="${g.cible ?? ''}" placeholder="60"></label>
+        <label><span class="label">${t('unit')}</span><input class="input" data-goal-unite="${g.id}" value="${esc(g.unite || '')}" placeholder="${t('unitPlaceholder')}" maxlength="16"></label>
+      </div>` : ''}
     </div>
+
+    <div class="field"><span class="label">${t('frequency')}</span>
+      <div class="segmented">${seg('set-freq', 'daily', freq, 'freqDaily')}${seg('set-freq', 'days', freq, 'freqDays')}${seg('set-freq', 'weekly', freq, 'freqWeekly')}</div>
+      ${freq === 'days' ? `<div class="chips">${t('dayShort').map((d, i) => `<button class="chip ${g.jours_actifs.includes(i + 1) ? 'on' : ''}" data-action="days-toggle" data-id="${g.id}" data-day="${i + 1}">${d}</button>`).join('')}</div>` : ''}
+      ${freq === 'weekly' ? `<div class="chips">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button class="chip tnum ${g.fois_semaine === n ? 'on' : ''}" data-action="set-times" data-id="${g.id}" data-value="${n}">${n}×</button>`).join('')}</div>` : ''}
+    </div>
+
     <p class="muted small">${t('createdOn', esc(parseDk(tsToDk(g.created_at)).toLocaleDateString(t('locale'))))}</p>
     <div class="row-end">
-      <button class="btn btn-danger" data-action="goal-delete" data-id="${g.id}">${ICON.trash} ${t('delete')}</button>
+      <button class="btn btn-danger" data-action="goal-delete" data-id="${g.id}">${ICON.trash}${t('delete')}</button>
       <button class="btn btn-primary" data-action="close-dialog">${t('ok')}</button>
     </div>`;
 }
 
-/** Active / désactive un jour de la semaine pour un objectif. */
+/** Active / désactive un jour de la semaine (aucun ou 7 jours = quotidien). */
 function toggleGoalDay(id, d) {
   const g = findGoal(id);
-  let days = Array.isArray(g.jours_actifs) && g.jours_actifs.length ? [...g.jours_actifs] : [];
+  let days = g.jours_actifs ? [...g.jours_actifs] : [];
   days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort();
-  // Aucun jour ou les 7 jours = « tous les jours ».
-  updateGoal(id, { jours_actifs: days.length && days.length < 7 ? days : null });
+  updateGoal(id, { jours_actifs: days.length && days.length < 7 ? days : null, fois_semaine: null });
+}
+
+function setFrequency(id, freq) {
+  const g = findGoal(id);
+  if (freq === 'daily') updateGoal(id, { jours_actifs: null, fois_semaine: null });
+  else if (freq === 'days') updateGoal(id, { jours_actifs: g.jours_actifs || [1, 2, 3, 4, 5], fois_semaine: null });
+  else updateGoal(id, { jours_actifs: null, fois_semaine: g.fois_semaine || 3 });
+}
+
+function setType(id, type) {
+  const g = findGoal(id);
+  if (type === 'number') updateGoal(id, { type, cible: g.cible || 1 });
+  else updateGoal(id, { type: 'check' });
+}
+
+/* ---------- Fenêtre : excuser un jour ---------- */
+function openExcuse(day) {
+  const reasons = ['reasonSick', 'reasonTravel', 'reasonRest', 'reasonOther'];
+  $('#day-body').innerHTML = `
+    <div class="sheet-head">
+      <h2>${t('excuseTitle')}</h2>
+      <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
+    </div>
+    <p class="muted small">${esc(formatLongDate(day))}. ${t('excuseDesc')}</p>
+    <form data-form="excuse" data-day="${day}">
+      <div class="chips">${reasons.map((r) => `<button type="button" class="chip" data-action="pick-reason" data-value="${esc(t(r))}">${t(r)}</button>`).join('')}</div>
+      <input class="input" name="raison" maxlength="80" placeholder="${t('reasonPlaceholder')}" autocomplete="off">
+      <div class="row-end">
+        <button type="button" class="btn" data-action="close-dialog">${t('cancel')}</button>
+        <button class="btn btn-primary">${t('confirm')}</button>
+      </div>
+    </form>`;
+  $('#dlg-day').showModal();
 }
 
 /* ---------- Fenêtre : réglages & connexion ---------- */
@@ -1244,13 +1538,11 @@ function renderSettings() {
   const pending = Object.keys(state.outbox).length;
   let account;
   if (!syncEnabled()) {
-    const configured = !SUPABASE_URL.includes('COLLE_ICI');
-    account = configured
-      ? `<p class="muted small"><span class="sync-dot inline offline"></span> ${t('stNoClient')}</p>`
-      : `<p>${t('syncNotConfigured')}</p>
-      <p class="muted small">${t('syncNotConfiguredHelp')}</p>`;
+    account = SUPABASE_URL.includes('COLLE_ICI')
+      ? `<p class="small">${t('syncNotConfigured')}</p>`
+      : `<p class="muted small"><span class="sync-dot inline offline"></span> ${t('stNoClient')}</p>`;
   } else if (session) {
-    account = `<p>${t('signedInAs')} <strong>${esc(session.user.email)}</strong></p>
+    account = `<p class="small">${t('signedInAs')} <strong>${esc(session.user.email)}</strong></p>
       <p class="muted small"><span class="sync-dot inline ${syncStatus.kind}"></span> ${esc(syncLabel())}
       ${state.meta.lastSync ? `<br>${t('lastSync')} : ${new Date(state.meta.lastSync).toLocaleString(t('locale'))}` : ''}
       ${pending ? `<br>${t('pending', pending)}` : ''}</p>
@@ -1259,18 +1551,18 @@ function renderSettings() {
         <button class="btn btn-ghost" data-action="logout">${t('logout')}</button>
       </div>`;
   } else if (loginStep.stage === 'sent') {
-    account = `<p>${t('emailSent')} <strong>${esc(loginStep.email)}</strong>.</p>
-      <p class="small">${t('loginAndroid')}</p>
-      <p class="small">${t('loginIphone')}</p>
+    account = `<p class="small">${t('emailSent')} <strong>${esc(loginStep.email)}</strong>.</p>
+      <p class="small muted">${t('loginAndroid')}</p>
+      <p class="small muted">${t('loginIphone')}</p>
       <form data-form="otp" class="row">
-        <input class="inline-input" name="code" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${t('pastePlaceholder')}" required>
+        <input class="input" name="code" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${t('pastePlaceholder')}" required>
         <button class="btn btn-primary">${t('validate')}</button>
       </form>
       <button class="link" data-action="login-restart">${t('changeEmail')}</button>`;
   } else {
-    account = `<p>${t('loginIntro')}</p>
+    account = `<p class="small muted">${t('loginIntro')}</p>
       <form data-form="login" class="row">
-        <input class="inline-input" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <input class="input" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
         <button class="btn btn-primary">${t('sendLink')}</button>
       </form>`;
   }
@@ -1282,7 +1574,7 @@ function renderSettings() {
       <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
     </div>
     <h3 class="section-title">${t('language')}</h3>
-    <div class="lang-switch big" role="group" aria-label="${t('language')}">
+    <div class="segmented" role="group" aria-label="${t('language')}">
       <button data-action="lang" data-lang="en" class="${LANG === 'en' ? 'on' : ''}">English</button>
       <button data-action="lang" data-lang="fr" class="${LANG === 'fr' ? 'on' : ''}">Français</button>
     </div>
@@ -1292,7 +1584,7 @@ function renderSettings() {
     <h3 class="section-title">${t('backup')}</h3>
     <p class="muted small">${t('backupDesc')}</p>
     <button class="btn" data-action="export">${t('export')}</button>
-    <p class="muted small about">${t('appName')} · ${t('version')} ${APP_VERSION}</p>`}`;
+    <p class="muted small about tnum">${t('appName')} · ${t('version')} ${APP_VERSION}</p>`}`;
 }
 
 async function sendMagicLink(email) {
@@ -1304,11 +1596,9 @@ async function sendMagicLink(email) {
 }
 
 /**
- * Connexion sans ouvrir le lien dans le navigateur :
- *  - soit un code à 6 chiffres (si l'email en contient un),
- *  - soit le lien de l'email collé tel quel : on en extrait le jeton
- *    (paramètre « token ») et on le vérifie directement depuis l'app.
- * Indispensable sur iPhone, où l'app installée ne partage pas la session de Safari.
+ * Connexion sans ouvrir le lien dans le navigateur : code à 6 chiffres, ou
+ * lien de l'email collé tel quel (on en extrait le jeton). Indispensable
+ * sur iPhone, où l'app installée ne partage pas la session de Safari.
  */
 async function verifyCode(input) {
   const value = input.trim();
@@ -1321,7 +1611,6 @@ async function verifyCode(input) {
     const tokenHash = url && (url.searchParams.get('token') || url.searchParams.get('token_hash'));
     if (!tokenHash) { toast(t('pasteFullLink')); return; }
     const linkType = url.searchParams.get('type');
-    // Le type du lien (magiclink ou signup) d'abord, puis « email » en secours.
     const types = [...new Set([linkType === 'signup' ? 'signup' : 'magiclink', 'email'])];
     for (const type of types) {
       ({ error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type }));
@@ -1334,9 +1623,8 @@ async function verifyCode(input) {
 }
 
 /* =====================================================================
-   8. ÉVÉNEMENTS + DÉMARRAGE
+   9. ÉVÉNEMENTS + DÉMARRAGE
    ===================================================================== */
-
 function setTab(tab) {
   ui.tab = tab;
   document.body.dataset.tab = tab;
@@ -1362,18 +1650,22 @@ function shiftMonth(n) {
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-action]');
   if (!btn || btn.disabled) return;
-  const { action, id } = btn.dataset;
+  const { action, id, value } = btn.dataset;
 
   switch (action) {
-    case 'toggle':
-      ui.justChecked = id;
-      toggleCheck(id, ui.day);
-      if (navigator.vibrate) navigator.vibrate(8);
-      break;
+    case 'toggle': toggleCheck(id, ui.day); break;
     case 'prev-day': setDay(addDays(ui.day, -1)); break;
     case 'next-day': if (ui.day < todayKey()) setDay(addDays(ui.day, 1)); break;
     case 'go-today': setDay(todayKey()); break;
     case 'toggle-edit': ui.edit = !ui.edit; ui.addingMoment = false; render(); break;
+    case 'excuse': openExcuse(ui.day); break;
+    case 'unexcuse': updateDay(ui.day, { excuse: false, raison: null }); break;
+    case 'pick-reason': {
+      const input = btn.closest('form').raison;
+      input.value = value;
+      btn.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === btn));
+      break;
+    }
 
     case 'add-goal': ui.adding = btn.dataset.moment; ui.focusAdd = true; render(); break;
     case 'cancel-add': ui.adding = null; render(); break;
@@ -1389,17 +1681,17 @@ document.addEventListener('click', async (e) => {
       else ui.goalSheet = null;
       break;
     }
-    case 'days-all': updateGoal(id, { jours_actifs: null }); break;
+    case 'set-type': setType(id, value); break;
+    case 'set-freq': setFrequency(id, value); break;
+    case 'set-times': updateGoal(id, { fois_semaine: Number(value), jours_actifs: null }); break;
     case 'days-toggle': toggleGoalDay(id, Number(btn.dataset.day)); break;
 
     case 'moment-up': moveMoment(id, -1); break;
     case 'moment-down': moveMoment(id, 1); break;
     case 'moment-delete': deleteMoment(id); break;
 
-    case 'open-day':
-      setDay(btn.dataset.day);
-      if (!isDesktop()) setTab('today');
-      break;
+    case 'open-day': setDay(btn.dataset.day); break;
+    case 'go-day': setDay(btn.dataset.day); setTab('today'); break;
     case 'prev-month': shiftMonth(-1); break;
     case 'next-month': shiftMonth(1); break;
     case 'this-month': { const n = new Date(); ui.month = { y: n.getFullYear(), m: n.getMonth() }; render(); break; }
@@ -1422,7 +1714,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-/** Envoi des formulaires (ajout rapide, connexion, code). */
+/** Envoi des formulaires. */
 document.addEventListener('submit', (e) => {
   const form = e.target.closest('[data-form]');
   if (!form) return;
@@ -1437,6 +1729,10 @@ document.addEventListener('submit', (e) => {
     const v = form.querySelector('input').value;
     ui.addingMoment = false;
     if (v.trim()) addMoment(v); else render();
+  } else if (kind === 'excuse') {
+    const raison = form.raison.value.trim();
+    $('#dlg-day').close();
+    updateDay(form.dataset.day, { excuse: true, raison: raison || null });
   } else if (kind === 'login') {
     sendMagicLink(form.email.value.trim());
   } else if (kind === 'otp') {
@@ -1444,18 +1740,27 @@ document.addEventListener('submit', (e) => {
   }
 });
 
-/** Renommage (validé quand on quitte le champ ou appuie sur Entrée). */
+/** Champs validés quand on les quitte (ou Entrée). */
 document.addEventListener('change', (e) => {
-  const tg = e.target;
-  if (tg.dataset.renameGoal) renameGoal(tg.dataset.renameGoal, tg.value);
-  else if (tg.dataset.renameMoment) renameMoment(tg.dataset.renameMoment, tg.value);
-  else if (tg.dataset.goalMoment) placeGoal(tg.dataset.goalMoment, tg.value, Infinity);
+  const el = e.target;
+  const d = el.dataset;
+  if (d.renameGoal) renameGoal(d.renameGoal, el.value);
+  else if (d.renameMoment) renameMoment(d.renameMoment, el.value);
+  else if (d.goalMoment) placeGoal(d.goalMoment, el.value, Infinity);
+  else if (d.valueGoal) setValue(d.valueGoal, ui.day, el.value);
+  else if (d.goalCible) { const v = Number(String(el.value).replace(',', '.')); if (v > 0) updateGoal(d.goalCible, { cible: v }); else render(); }
+  else if (d.goalUnite) updateGoal(d.goalUnite, { unite: el.value.trim() || null });
+  else if (d.noteDay) {
+    const note = el.value.trim();
+    if ((dayInfo(d.noteDay)?.note || '') !== note) updateDay(d.noteDay, { note: note || null });
+  }
 });
 
 document.addEventListener('keydown', (e) => {
-  const tg = e.target;
-  if (tg.tagName !== 'INPUT') return;
-  if (e.key === 'Enter' && (tg.dataset.renameGoal || tg.dataset.renameMoment)) { e.preventDefault(); tg.blur(); }
+  const el = e.target;
+  if (el.tagName !== 'INPUT') return;
+  const d = el.dataset;
+  if (e.key === 'Enter' && (d.renameGoal || d.renameMoment || d.valueGoal || d.goalCible || d.goalUnite)) { e.preventDefault(); el.blur(); }
   if (e.key === 'Escape') {
     if (ui.adding) { ui.adding = null; render(); }
     if (ui.addingMoment) { ui.addingMoment = false; render(); }
@@ -1472,12 +1777,11 @@ document.addEventListener('keydown', (e) => {
 // Un rendu reporté (pendant une saisie) est effectué dès qu'on quitte le champ.
 document.addEventListener('focusout', () => { setTimeout(() => { if (renderPending) render({ background: true }); }, 50); });
 
-// Fermeture des fenêtres : on oublie l'objectif ouvert, on mémorise le premier accueil.
 $('#dlg-goal').addEventListener('close', () => { ui.goalSheet = null; });
 $('#dlg-settings').addEventListener('close', () => {
   if (!state.meta.welcomeDone) { state.meta.welcomeDone = true; saveState(); }
 });
-// Clic sur le fond sombre = fermer.
+// Clic sur le fond = fermer.
 document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
   if (e.target === d) d.close('cancel');
 }));
@@ -1503,7 +1807,6 @@ setTab('today');
 render();
 initSupabase().catch((e) => { console.error(e); setSyncStatus('error', 'stError', e.message); });
 
-// Service worker : permet l'ouverture hors ligne.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(console.warn));
 }
