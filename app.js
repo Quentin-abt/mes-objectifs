@@ -21,8 +21,8 @@
    Tant que ces valeurs ne sont pas remplies, l'app fonctionne en mode
    local uniquement (sans synchronisation).
    ===================================================================== */
-const SUPABASE_URL = 'COLLE_ICI_L_URL_DU_PROJET';      // ex : https://abcdefgh.supabase.co
-const SUPABASE_ANON_KEY = 'COLLE_ICI_LA_CLE_ANON';      // longue chaîne commençant par eyJ…
+const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
 const APP_VERSION = '1.0.0';
 const STORE_KEY = 'mes-objectifs:v1';
@@ -467,7 +467,7 @@ function exportData() {
        (les opérations éventuellement encore en attente sont ré-appliquées).
    ===================================================================== */
 
-const syncEnabled = () => !SUPABASE_URL.startsWith('COLLE') && !SUPABASE_ANON_KEY.startsWith('COLLE')
+const syncEnabled = () => !SUPABASE_URL.includes('COLLE_ICI') && !SUPABASE_ANON_KEY.includes('COLLE_ICI')
   && typeof window.supabase !== 'undefined';
 
 let sb = null;          // client Supabase
