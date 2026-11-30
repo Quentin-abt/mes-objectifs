@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.8.0';
+const APP_VERSION = '3.9.0';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -89,6 +89,10 @@ const EPS = 1e-9;
 let toastTimer = null;
 function toast(msg) {
   const el = $('#toast');
+  // Une fenêtre ouverte passe au-dessus de toute la page : on y place le message pour qu'il reste visible.
+  const dialogs = [...document.querySelectorAll('dialog[open]')];
+  const host = dialogs[dialogs.length - 1] || document.body;
+  if (el.parentElement !== host) host.appendChild(el);
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
@@ -209,6 +213,13 @@ const I18N = {
     emptyDescLocal: 'Start with the default goals, or add your own moments with Edit.',
     createDefaults: 'Create default goals', signIn: 'Sign in',
     accentColor: 'Accent colour', accent_green: 'Green', accent_blue: 'Blue', accent_violet: 'Violet', accent_graphite: 'Graphite',
+    loginWithLink: 'Email link', loginWithPassword: 'Password', password: 'Password', newPassword: 'New password (6+ characters)',
+    passwordIntro: 'Sign in with your email and password (set it first in Settings on a device where you are already signed in).',
+    setPasswordDesc: 'Set a password to sign in on another device (e.g. the installed iPhone app) without an email link.',
+    savePassword: 'Save', passwordSaved: 'Password saved. You can now sign in with it on your other devices.',
+    passwordTooShort: 'The password must be at least 6 characters.', wrongPassword: 'Wrong email or password. Has a password been set for this account?',
+    verifying: 'Checking…', loginError: 'Sign-in failed.',
+    linkUsed: 'This link has already been used or has expired. Request a new email and do not tap the link: long-press it, Copy Link, then paste it here. Or use the Password tab.',
     agenda: 'Schedule', agendaHint: 'Tap an hour to add an event.', addAt: (h) => `Add an event at ${h}`, startTime: 'Start', endTime: 'End',
     dayComplete: 'Day complete', weekStrip: 'This week', under100: 'Under 100%', stNotDone: 'Not done',
     weekRateLabel: (n) => `Completion rate · week ${n}`, vsPrevWeek: (d) => `${d} pts vs previous week`, vsPrevWeekPartial: (d) => `${d} pts vs same days last week`, noPrevWeek: 'No data for the previous week',
@@ -304,6 +315,13 @@ const I18N = {
     emptyDescLocal: 'Commencez avec les objectifs par défaut, ou ajoutez vos propres moments avec Modifier.',
     createDefaults: 'Créer les objectifs par défaut', signIn: 'Se connecter',
     accentColor: 'Couleur d’accent', accent_green: 'Vert', accent_blue: 'Bleu', accent_violet: 'Violet', accent_graphite: 'Graphite',
+    loginWithLink: 'Lien par email', loginWithPassword: 'Mot de passe', password: 'Mot de passe', newPassword: 'Nouveau mot de passe (6 caractères min.)',
+    passwordIntro: 'Connectez-vous avec votre email et votre mot de passe (à définir d’abord dans les Réglages, sur un appareil déjà connecté).',
+    setPasswordDesc: 'Définissez un mot de passe pour vous connecter sur un autre appareil (par exemple l’app installée sur iPhone) sans lien par email.',
+    savePassword: 'Enregistrer', passwordSaved: 'Mot de passe enregistré. Vous pouvez maintenant vous connecter avec sur vos autres appareils.',
+    passwordTooShort: 'Le mot de passe doit faire au moins 6 caractères.', wrongPassword: 'Email ou mot de passe incorrect. Un mot de passe a-t-il bien été défini pour ce compte ?',
+    verifying: 'Vérification…', loginError: 'La connexion a échoué.',
+    linkUsed: 'Ce lien a déjà été utilisé ou a expiré. Redemandez un email et ne touchez pas le lien : appui long, Copier le lien, puis collez-le ici. Ou utilisez l’onglet Mot de passe.',
     agenda: 'Agenda', agendaHint: 'Touchez une heure pour ajouter un événement.', addAt: (h) => `Ajouter un événement à ${h}`, startTime: 'Début', endTime: 'Fin',
     dayComplete: 'Journée complète', weekStrip: 'Cette semaine', under100: 'Moins de 100 %', stNotDone: 'Pas fait',
     weekRateLabel: (n) => `Taux de réalisation · semaine ${n}`, vsPrevWeek: (d) => `${d} pts vs semaine précédente`, vsPrevWeekPartial: (d) => `${d} pts vs mêmes jours la semaine précédente`, noPrevWeek: 'Pas de données la semaine précédente',
@@ -1846,22 +1864,10 @@ function renderSettings() {
         <button class="btn" data-action="sync-now">${t('syncNow')}</button>
         <button class="btn btn-ghost" data-action="logout">${t('logout')}</button>
       </div>`;
-  } else if (loginStep.stage === 'sent') {
-    account = `<p class="small">${t('emailSent')} <strong>${esc(loginStep.email)}</strong>.</p>
-      <p class="small muted">${t('loginAndroid')}</p>
-      <p class="small muted">${t('loginIphone')}</p>
-      <form data-form="otp" class="row">
-        <input class="input" name="code" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${t('pastePlaceholder')}" required>
-        <button class="btn btn-primary">${t('validate')}</button>
-      </form>
-      <button class="link" data-action="login-restart">${t('changeEmail')}</button>`;
   } else {
-    account = `<p class="small muted">${t('loginIntro')}</p>
-      <form data-form="login" class="row">
-        <input class="input" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
-        <button class="btn btn-primary">${t('sendLink')}</button>
-      </form>`;
+    account = renderLogin();
   }
+  if (session) account += renderPasswordSetting();
 
   const welcome = !state.meta.welcomeDone && !session && syncEnabled();
   $('#settings-body').innerHTML = `
@@ -1869,6 +1875,8 @@ function renderSettings() {
       <h2>${welcome ? t('welcome') : t('settings')}</h2>
       <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
     </div>
+    <h3 class="section-title">${t('accountSync')}</h3>
+    ${account}
     <h3 class="section-title">${t('theme')}</h3>
     <div class="segmented" role="group" aria-label="${t('theme')}">
       ${['light', 'dark', 'system'].map((v) => `<button data-action="theme" data-value="${v}" class="${THEME === v ? 'on' : ''}">${t('theme' + capitalize(v))}</button>`).join('')}
@@ -1883,8 +1891,6 @@ function renderSettings() {
       <button data-action="lang" data-lang="en" class="${LANG === 'en' ? 'on' : ''}">English</button>
       <button data-action="lang" data-lang="fr" class="${LANG === 'fr' ? 'on' : ''}">Français</button>
     </div>
-    <h3 class="section-title">${t('accountSync')}</h3>
-    ${account}
     ${welcome ? `<button class="btn btn-ghost full" data-action="continue-local">${t('continueWithout')}</button>` : `
     <h3 class="section-title">${t('backup')}</h3>
     <p class="muted small">${t('backupDesc')}</p>
@@ -1892,12 +1898,102 @@ function renderSettings() {
     <p class="muted small about tnum">${t('appName')} · ${t('version')} ${APP_VERSION}</p>`}`;
 }
 
+/* ---------- Connexion : lien par email ou mot de passe ----------
+   Les messages (attente, erreurs) s'affichent DANS la fenêtre de connexion. */
+const loginMsg = (key, kind = 'error', extra = '') => { loginStep.msg = { key, kind, extra }; renderSettings(); };
+
+function renderLogin() {
+  const mode = loginStep.mode || 'link';
+  const msg = loginStep.msg
+    ? `<p class="login-msg ${loginStep.msg.kind}" role="status">${t(loginStep.msg.key)}${loginStep.msg.extra ? ` <span class="muted">(${esc(loginStep.msg.extra)})</span>` : ''}</p>` : '';
+  const tabs = `<div class="segmented login-tabs" role="group">
+      <button data-action="login-mode" data-value="link" class="${mode === 'link' ? 'on' : ''}">${t('loginWithLink')}</button>
+      <button data-action="login-mode" data-value="password" class="${mode === 'password' ? 'on' : ''}">${t('loginWithPassword')}</button>
+    </div>`;
+  const busy = loginStep.busy ? 'disabled' : '';
+  if (mode === 'password') {
+    return `${tabs}<p class="small muted">${t('passwordIntro')}</p>
+      <form data-form="login-password" class="login-form">
+        <input class="input" name="email" type="email" autocomplete="username" placeholder="you@example.com" value="${esc(loginStep.email || '')}" required>
+        <input class="input" name="password" type="password" autocomplete="current-password" placeholder="${t('password')}" required minlength="6">
+        <button class="btn btn-primary" ${busy}>${loginStep.busy ? t('verifying') : t('signIn')}</button>
+      </form>${msg}`;
+  }
+  if (loginStep.stage === 'sent') {
+    return `${tabs}<p class="small">${t('emailSent')} <strong>${esc(loginStep.email)}</strong>.</p>
+      <p class="small muted">${t('loginAndroid')}</p>
+      <p class="small muted">${t('loginIphone')}</p>
+      <form data-form="otp" class="row">
+        <input class="input" name="code" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${t('pastePlaceholder')}" required>
+        <button class="btn btn-primary" ${busy}>${loginStep.busy ? t('verifying') : t('validate')}</button>
+      </form>${msg}
+      <button class="link" data-action="login-restart">${t('changeEmail')}</button>`;
+  }
+  return `${tabs}<p class="small muted">${t('loginIntro')}</p>
+    <form data-form="login" class="row">
+      <input class="input" name="email" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(loginStep.email || '')}" required>
+      <button class="btn btn-primary" ${busy}>${loginStep.busy ? t('verifying') : t('sendLink')}</button>
+    </form>${msg}`;
+}
+
+/** Réglages (connecté) : définir un mot de passe pour se connecter sans email sur un autre appareil. */
+function renderPasswordSetting() {
+  const m = loginStep.pwMsg;
+  return `<h3 class="section-title">${t('password')}</h3>
+    <p class="small muted">${t('setPasswordDesc')}</p>
+    <form data-form="set-password" class="row">
+      <input class="input" name="password" type="password" autocomplete="new-password" placeholder="${t('newPassword')}" required>
+      <button class="btn">${t('savePassword')}</button>
+    </form>
+    ${m ? `<p class="login-msg ${m.kind}" role="status">${t(m.key)}${m.extra ? ` <span class="muted">(${esc(m.extra)})</span>` : ''}</p>` : ''}`;
+}
+
 async function sendMagicLink(email) {
+  loginStep = { ...loginStep, email, busy: true, msg: null };
+  renderSettings();
   const redirect = location.origin + location.pathname;
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirect } });
-  if (error) { toast(`${t('error')} : ${error.message}`); return; }
-  loginStep = { stage: 'sent', email };
+  loginStep.busy = false;
+  if (error) { loginMsg('loginError', 'error', error.message); return; }
+  loginStep = { stage: 'sent', email, mode: 'link' };
   renderSettings();
+}
+
+async function signInWithPassword(email, password) {
+  loginStep = { ...loginStep, email, busy: true, msg: null };
+  renderSettings();
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  loginStep.busy = false;
+  if (error) { loginMsg(/invalid/i.test(error.message) ? 'wrongPassword' : 'loginError', 'error', /invalid/i.test(error.message) ? '' : error.message); return; }
+  loginStep = { stage: 'idle' };
+  $('#dlg-settings').close();
+}
+
+async function setPassword(password) {
+  if (password.length < 6) { loginStep.pwMsg = { key: 'passwordTooShort', kind: 'error' }; renderSettings(); return; }
+  const { error } = await sb.auth.updateUser({ password });
+  loginStep.pwMsg = error ? { key: 'loginError', kind: 'error', extra: error.message } : { key: 'passwordSaved', kind: 'ok' };
+  renderSettings();
+}
+
+/**
+ * Retrouve le jeton dans un lien collé, même transformé par la messagerie
+ * (lien de redirection contenant le vrai lien dans « url », « u » ou « q »).
+ */
+function extractLinkToken(value) {
+  let url = null;
+  try { url = new URL(value); } catch (e) { return null; }
+  for (let depth = 0; depth < 3 && url; depth++) {
+    const p = url.searchParams;
+    const token = p.get('token') || p.get('token_hash');
+    if (token) return { token, type: p.get('type') };
+    // Lien déjà ouvert : session directement dans l'adresse (#access_token=…)
+    const h = new URLSearchParams(url.hash.replace(/^#/, ''));
+    if (h.get('access_token') && h.get('refresh_token')) return { access_token: h.get('access_token'), refresh_token: h.get('refresh_token') };
+    const inner = p.get('url') || p.get('u') || p.get('q') || p.get('redirect') || p.get('target');
+    try { url = inner ? new URL(inner) : null; } catch (e) { url = null; }
+  }
+  return null;
 }
 
 /**
@@ -1906,23 +2002,31 @@ async function sendMagicLink(email) {
  * sur iPhone, où l'app installée ne partage pas la session de Safari.
  */
 async function verifyCode(input) {
-  const value = input.trim();
-  let error;
+  const value = input.trim().replace(/\s+/g, '');
+  loginStep.busy = true; loginStep.msg = { key: 'verifying', kind: 'info' };
+  renderSettings();
+  let error = null;
   if (/^\d{6,10}$/.test(value)) {
     ({ error } = await sb.auth.verifyOtp({ email: loginStep.email, token: value, type: 'email' }));
   } else {
-    let url = null;
-    try { url = new URL(value); } catch (e) { /* pas un lien */ }
-    const tokenHash = url && (url.searchParams.get('token') || url.searchParams.get('token_hash'));
-    if (!tokenHash) { toast(t('pasteFullLink')); return; }
-    const linkType = url.searchParams.get('type');
-    const types = [...new Set([linkType === 'signup' ? 'signup' : 'magiclink', 'email'])];
-    for (const type of types) {
-      ({ error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type }));
-      if (!error) break;
+    const found = extractLinkToken(value);
+    if (!found) { loginStep.busy = false; loginMsg('pasteFullLink'); return; }
+    if (found.access_token) {
+      ({ error } = await sb.auth.setSession({ access_token: found.access_token, refresh_token: found.refresh_token }));
+    } else {
+      const types = [...new Set([found.type === 'signup' ? 'signup' : 'magiclink', 'email', 'signup'])];
+      for (const type of types) {
+        ({ error } = await sb.auth.verifyOtp({ token_hash: found.token, type }));
+        if (!error) break;
+      }
     }
   }
-  if (error) { toast(t('invalidLink')); return; }
+  loginStep.busy = false;
+  if (error) {
+    // Lien déjà utilisé (un simple toucher dans Mail suffit) ou expiré.
+    loginMsg(/expired|invalid|not found|used/i.test(error.message || '') ? 'linkUsed' : 'loginError', 'error', /expired|invalid|not found|used/i.test(error.message || '') ? '' : error.message);
+    return;
+  }
   loginStep = { stage: 'idle' };
   $('#dlg-settings').close();
 }
@@ -2414,7 +2518,8 @@ document.addEventListener('click', async (e) => {
     case 'close-dialog': btn.closest('dialog').close(); break;
     case 'export': exportData(); break;
     case 'sync-now': syncNow(); break;
-    case 'login-restart': loginStep = { stage: 'idle' }; renderSettings(); break;
+    case 'login-restart': loginStep = { stage: 'idle', mode: 'link', email: loginStep.email }; renderSettings(); break;
+    case 'login-mode': loginStep = { ...loginStep, mode: value, msg: null }; renderSettings(); break;
     case 'logout':
       if (await ask(t('logoutConfirm'), t('logout'))) {
         await sb.auth.signOut();
@@ -2453,6 +2558,10 @@ document.addEventListener('submit', (e) => {
     updateDay(form.dataset.day, { excuse: true, raison: raison || null });
   } else if (kind === 'login') {
     sendMagicLink(form.email.value.trim());
+  } else if (kind === 'login-password') {
+    signInWithPassword(form.email.value.trim(), form.password.value);
+  } else if (kind === 'set-password') {
+    setPassword(form.password.value);
   } else if (kind === 'otp') {
     verifyCode(form.code.value);
   }
