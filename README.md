@@ -17,12 +17,6 @@ Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée su
 - « Jours actifs » = jours où au moins un objectif existait (hors jours excusés).
 
 - **Planification** : navigation vers les jours, semaines et mois à venir ; **vue Semaine** (7 colonnes sur PC, liste sur mobile) ; **tâches ponctuelles** avec heure facultative (statut fait / pas fait, hors taux de réalisation) ; note sur n'importe quel jour. Les jours à venir ne se cochent pas et ne comptent pas dans les stats.
-- **Module Sport** (objectif relié au « Journal d'entraînement », détecté automatiquement pour « Salle de sport » / « Gym », réglable dans les options de l'objectif) :
-  - séance = date, type (Push / Pull / Jambes / Full body, personnalisables), durée, note ; exercices avec séries (répétitions × kg) ;
-  - « Répéter la dernière séance » du même type ; séances planifiées à l'avance, pré-remplies le jour venu ;
-  - enregistrer une séance coche l'objectif sport du jour ;
-  - bibliothèque d'exercices avec groupe musculaire ;
-  - graphiques SVG : charge max et volume par exercice, records (charge max, 1RM estimé – formule d'Epley), séances par semaine sur 12 semaines, volume par groupe musculaire du mois.
 
 ## ⚠️ Mise à jour de la base (à faire AVANT de fusionner)
 
@@ -53,6 +47,7 @@ Réglages (roue dentée) : thème **Clair** (par défaut), **Sombre** ou **Syst�
 | `supabase-migration-v2.sql` | Migration v1 → v2 (incluse dans la v3) |
 | `supabase-migration-v3.sql` | Migration vers la v3 (inclut la v2), sans perte de données |
 | `supabase-migration-v4-doublons.sql` | Nettoyage des doublons + contraintes uniques |
+| `supabase-suppression-sport.sql` | Facultatif : supprime les tables de l'ancien module Sport |
 
 ---
 
