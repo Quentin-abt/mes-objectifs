@@ -34,9 +34,11 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 const STORE_KEY = 'mes-objectifs:v1';
-const LANG_KEY = 'mes-objectifs:lang';
+// Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
+// l'interface repart donc en français ; seul un choix fait dans les réglages compte.
+const LANG_KEY = 'mes-objectifs:langue';
 
 /* =====================================================================
    2. UTILITAIRES
@@ -118,7 +120,7 @@ const I18N = {
     dayLetters: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     dayShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     defaults: [['Morning', ['Balanced breakfast']], ['Lunch', ['Balanced lunch']], ['Evening', ['Gym', '1h of German']]],
-    tabToday: 'Day', tabCalendar: 'Month', tabStats: 'Stats',
+    tabDay: 'Day', tabMonth: 'Month',
     settings: 'Settings', language: 'Language', statsTitle: 'Statistics',
     // Today
     today: 'Today', yesterday: 'Yesterday', backToToday: 'Back to today',
@@ -192,7 +194,7 @@ const I18N = {
     stError: 'Sync error', stSchema: 'Database update required: run supabase-migration-v3.sql (see README)',
     dataSynced: 'Data synced',
     // Navigation v3
-    tabWeek: 'Week', navOverview: 'Overview',
+    tabWeek: 'Week',
     // Planning
     tomorrow: 'Tomorrow', plannedDay: 'Planned',
     plannedGoals: (n) => `${n} goal${n === 1 ? '' : 's'} scheduled`,
@@ -218,7 +220,7 @@ const I18N = {
     dayLetters: ['L', 'M', 'M', 'J', 'V', 'S', 'D'],
     dayShort: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
     defaults: [['Matin', ['Petit-déjeuner équilibré']], ['Midi', ['Repas équilibré']], ['Soir', ['Salle de sport', "1h d'allemand"]]],
-    tabToday: 'Jour', tabCalendar: 'Mois', tabStats: 'Stats',
+    tabDay: 'Jour', tabMonth: 'Mois',
     settings: 'Réglages', language: 'Langue', statsTitle: 'Statistiques',
     today: 'Aujourd’hui', yesterday: 'Hier', backToToday: 'Revenir à aujourd’hui',
     prevDay: 'Jour précédent', nextDay: 'Jour suivant',
@@ -285,7 +287,7 @@ const I18N = {
     stSyncing: 'Synchronisation…', stFirstSync: 'Première synchronisation…', stSynced: 'Synchronisé', stPending: 'Modifications en attente…',
     stError: 'Erreur de synchronisation', stSchema: 'Mise à jour de la base requise : exécutez supabase-migration-v3.sql (voir README)',
     dataSynced: 'Données synchronisées',
-    tabWeek: 'Semaine', navOverview: 'Vue d’ensemble',
+    tabWeek: 'Semaine',
     tomorrow: 'Demain', plannedDay: 'Prévu',
     plannedGoals: (n) => `${n} objectif${n > 1 ? 's' : ''} prévu${n > 1 ? 's' : ''}`,
     futureLocked: 'Les jours à venir se planifient mais ne se cochent pas.',
@@ -307,7 +309,10 @@ const I18N = {
 
 /** Langue choisie sur cet appareil (français par défaut). */
 let LANG = (() => {
-  try { const l = localStorage.getItem(LANG_KEY); if (l && I18N[l]) return l; } catch (e) { /* stockage indisponible */ }
+  try {
+    localStorage.removeItem('mes-objectifs:lang'); // ancienne clé
+    const l = localStorage.getItem(LANG_KEY); if (l && I18N[l]) return l;
+  } catch (e) { /* stockage indisponible */ }
   return 'fr';
 })();
 
@@ -1174,7 +1179,7 @@ const ui = {
   edit: false,
   adding: null,          // id du moment dont le champ « Ajouter » est ouvert
   addingMoment: false,
-  tab: 'today',
+  tab: 'day',
   goalSheet: null,
   focusAdd: false,
   addingTaskDay: null,   // jour dont le champ « tâche » est ouvert (vue Semaine)
@@ -1315,6 +1320,8 @@ function renderToday() {
       </div>
       <button class="icon-btn" data-action="next-day" aria-label="${t('nextDay')}">${ICON.right}</button>
     </div>
+    <div class="day-layout">
+    <div class="day-main">
     ${summary}
     <div class="toolbar">
       <button class="btn btn-sm" data-action="${st.excused ? 'unexcuse' : 'excuse'}">${ICON.pause}${st.excused ? t('removeExcuse') : t('excuseDay')}</button>
@@ -1372,13 +1379,14 @@ function renderToday() {
     </section>`;
   }
 
+  // Colonne de droite (sur PC) : tâches + note du jour
+  html += `</div><aside class="day-side">`;
   html += renderTasksBlock(day);
-
-  // Note du jour
   html += `<section class="block">
     <div class="block-head"><label class="label" for="note-input">${t('note')}</label></div>
-    <textarea id="note-input" class="input note" data-note-day="${day}" maxlength="280" rows="2" placeholder="${t('notePlaceholder')}">${esc(info?.note || '')}</textarea>
+    <textarea id="note-input" class="input note" data-note-day="${day}" maxlength="280" rows="3" placeholder="${t('notePlaceholder')}">${esc(info?.note || '')}</textarea>
   </section>`;
+  html += `</aside></div>`;
 
   $('#view-today').innerHTML = html;
 
@@ -1512,7 +1520,6 @@ function renderDayDetail(day) {
         <div class="day-detail-date">${esc(formatLongDate(day))}</div>
         <div class="muted small tnum">${status}</div>
       </div>
-      <button class="btn btn-sm mobile-only" data-action="go-day" data-day="${day}">${t('openDay')}${ICON.right}</button>
     </div>
     ${tasks.length ? `<ul class="tasks compact detail-section">${tasks.map((x) => taskRow(x, true)).join('')}</ul>` : ''}
     <div class="day-detail-note ${info?.note ? '' : 'muted'}">${info?.note ? esc(info.note) : t('noNote')}</div>
@@ -1594,13 +1601,14 @@ function renderStats() {
     </div>`).join('');
 
   $('#view-stats').innerHTML = `
+    <!-- Le mois se change depuis le calendrier (mêmes flèches pour les deux). -->
     <div class="view-head">
-      <button class="icon-btn" data-action="prev-month" aria-label="‹">${ICON.left}</button>
+      <span></span>
       <div class="view-title">
         <div class="eyebrow">${t('statsTitle')}</div>
         <h2>${label}</h2>
       </div>
-      <button class="icon-btn" data-action="next-month" aria-label="›">${ICON.right}</button>
+      <span></span>
     </div>
     <div class="card">${main}</div>
     <div class="kpis two">
@@ -2115,13 +2123,22 @@ function focusTaskForm() {
 /* =====================================================================
    9. ÉVÉNEMENTS + DÉMARRAGE
    ===================================================================== */
+/**
+ * Trois onglets : « day » (Jour), « week » (Semaine), « month » (Mois :
+ * calendrier + statistiques). L'onglet courant n'est gardé qu'en mémoire :
+ * l'app s'ouvre toujours sur Jour, à la date du jour.
+ */
+const TABS = ['day', 'week', 'month'];
 function setTab(tab) {
+  if (!TABS.includes(tab)) tab = 'day';
   ui.tab = tab;
   document.body.dataset.tab = tab;
-  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  // Sur PC, Jour / Mois / Stats forment la « vue d'ensemble » (3 colonnes).
-  const group = (x) => (['today', 'calendar', 'stats'].includes(x) ? 'overview' : x);
-  document.querySelectorAll('.desk-nav button').forEach((b) => b.classList.toggle('on', group(b.dataset.tab) === group(tab)));
+  document.querySelectorAll('[data-action="tab"]').forEach((b) => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('active', on);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-current', on ? 'page' : 'false');
+  });
   window.scrollTo(0, 0);
 }
 
@@ -2183,8 +2200,8 @@ document.addEventListener('click', async (e) => {
     case 'moment-down': moveMoment(id, 1); break;
     case 'moment-delete': deleteMoment(id); break;
 
-    case 'open-day': setDay(btn.dataset.day); break;
-    case 'go-day': ui.addingTaskDay = null; setDay(btn.dataset.day); setTab('today'); break;
+    case 'open-day': ui.addingTaskDay = null; setDay(btn.dataset.day); setTab('day'); break;
+    case 'go-day': ui.addingTaskDay = null; setDay(btn.dataset.day); setTab('day'); break;
     case 'prev-month': shiftMonth(-1); break;
     case 'next-month': shiftMonth(1); break;
     case 'this-month': { const n = new Date(); ui.month = { y: n.getFullYear(), m: n.getMonth() }; render(); break; }
@@ -2316,7 +2333,7 @@ window.addEventListener('offline', () => { if (session) setSyncStatus('offline',
 applyTheme();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (THEME === 'system') applyTheme(); });
 saveState();
-setTab('today');
+setTab('day');
 render();
 initSupabase().catch((e) => { console.error(e); setSyncStatus('error', 'stError', e.message); });
 

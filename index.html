@@ -28,7 +28,7 @@
 
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-tab="today">
+<body data-tab="day">
 
   <!-- Barre du haut -->
   <header class="topbar">
@@ -38,8 +38,9 @@
     </div>
     <!-- Navigation PC -->
     <nav class="desk-nav segmented" aria-label="Navigation">
-      <button data-action="tab" data-tab="today" data-i18n="navOverview">Overview</button>
-      <button data-action="tab" data-tab="week" data-i18n="tabWeek">Week</button>
+      <button data-action="tab" data-tab="day" data-i18n="tabDay">Jour</button>
+      <button data-action="tab" data-tab="week" data-i18n="tabWeek">Semaine</button>
+      <button data-action="tab" data-tab="month" data-i18n="tabMonth">Mois</button>
     </nav>
     <div class="topbar-actions">
       <span id="sync-dot" class="sync-dot" title=""></span>
@@ -59,21 +60,17 @@
 
   <!-- Navigation par onglets (mobile) -->
   <nav class="tabbar" aria-label="Navigation">
-    <button data-action="tab" data-tab="today" class="tab">
+    <button data-action="tab" data-tab="day" class="tab">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
-      <span data-i18n="tabToday">Today</span>
+      <span data-i18n="tabDay">Jour</span>
     </button>
     <button data-action="tab" data-tab="week" class="tab">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8.5 9v11M15.5 9v11"/></svg>
-      <span data-i18n="tabWeek">Week</span>
+      <span data-i18n="tabWeek">Semaine</span>
     </button>
-    <button data-action="tab" data-tab="calendar" class="tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-      <span data-i18n="tabCalendar">Calendar</span>
-    </button>
-    <button data-action="tab" data-tab="stats" class="tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg>
-      <span data-i18n="tabStats">Stats</span>
+    <button data-action="tab" data-tab="month" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+      <span data-i18n="tabMonth">Mois</span>
     </button>
   </nav>
 

@@ -2,6 +2,9 @@
 
 Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée sur GitHub Pages, synchronisée entre téléphone et PC avec Supabase.
 
+- **Navigation** : trois onglets **Jour / Semaine / Mois** (barre en bas sur mobile, en haut sur PC). L'app s'ouvre toujours sur **Jour**, à la date du jour.
+- **Jour** : taux du jour, objectifs par moment ; sur PC, tâches et note du jour dans une colonne à droite.
+- **Mois** : calendrier (clic sur un jour = ouvrir ce jour) et statistiques du mois côte à côte sur PC, l'un sous l'autre sur mobile.
 - **Aujourd'hui** : taux de réalisation du jour, objectifs à cocher ou **chiffrés** (valeur saisie, prorata), note du jour, **jour excusé** (maladie, voyage, repos…), flèches ← → pour corriger un jour passé.
 - **Fréquences** : quotidien, jours précis de la semaine, ou **X fois par semaine** avec compteur hebdomadaire (2/3).
 - **Calendrier** : heatmap à une seule teinte (intensité = % réalisé), jours excusés hachurés, point = note. Un clic affiche le détail du jour et sa note.
