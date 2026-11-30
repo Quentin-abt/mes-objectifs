@@ -4,7 +4,7 @@
    Organisation du fichier :
      1. Configuration Supabase
      2. Utilitaires (dates, nombres, DOM, identifiants)
-     3. Langues (EN par défaut / FR)
+     3. Langues (FR par défaut / EN)
      4. État local + persistance (localStorage) + file d'attente de sync
      5. Règles métier (activité d'un objectif, scores, semaines, séries)
      6. Actions de l'utilisateur
@@ -31,7 +31,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.1.0';
 const STORE_KEY = 'mes-objectifs:v1';
 const LANG_KEY = 'mes-objectifs:lang';
 
@@ -104,7 +104,7 @@ function ask(message, okLabel) {
 }
 
 /* =====================================================================
-   3. LANGUES (anglais par défaut, français en option)
+   3. LANGUES (français par défaut, anglais en option)
    Tous les textes de l'interface sont ici : t('clé', ...args).
    Pour ajouter un texte : même clé dans `en` et `fr`.
    ===================================================================== */
@@ -226,6 +226,12 @@ const I18N = {
       ['Triceps pushdown', 'arms'], ['Biceps curl', 'arms'], ['Pull-up', 'back'], ['Barbell row', 'back'], ['Lat pulldown', 'back'], ['Deadlift', 'back'],
       ['Squat', 'legs'], ['Romanian deadlift', 'legs'], ['Leg press', 'legs'], ['Plank', 'core']],
     linkModule: 'Linked module', moduleNone: 'None', moduleGym: 'Workout log',
+    theme: 'Theme', themeLight: 'Light', themeDark: 'Dark', themeSystem: 'System',
+    alreadyExists: (n) => `“${n}” already exists.`,
+    emptyTitle: 'No goals yet',
+    emptyDesc: 'Sign in to load your goals, or start with the default goals.',
+    emptyDescLocal: 'Start with the default goals, or add your own moments with Edit.',
+    createDefaults: 'Create default goals', signIn: 'Sign in',
   },
 
   fr: {
@@ -335,19 +341,46 @@ const I18N = {
       ['Extension triceps poulie', 'arms'], ['Curl biceps', 'arms'], ['Tractions', 'back'], ['Rowing barre', 'back'], ['Tirage vertical', 'back'], ['Soulevé de terre', 'back'],
       ['Squat', 'legs'], ['Soulevé de terre jambes tendues', 'legs'], ['Presse à cuisses', 'legs'], ['Gainage', 'core']],
     linkModule: 'Module relié', moduleNone: 'Aucun', moduleGym: 'Journal d’entraînement',
+    theme: 'Thème', themeLight: 'Clair', themeDark: 'Sombre', themeSystem: 'Système',
+    alreadyExists: (n) => `« ${n} » existe déjà.`,
+    emptyTitle: 'Aucun objectif pour l’instant',
+    emptyDesc: 'Connectez-vous pour récupérer vos objectifs, ou commencez avec les objectifs par défaut.',
+    emptyDescLocal: 'Commencez avec les objectifs par défaut, ou ajoutez vos propres moments avec Modifier.',
+    createDefaults: 'Créer les objectifs par défaut', signIn: 'Se connecter',
   },
 };
 
-/** Langue choisie sur cet appareil (anglais par défaut). */
+/** Langue choisie sur cet appareil (français par défaut). */
 let LANG = (() => {
   try { const l = localStorage.getItem(LANG_KEY); if (l && I18N[l]) return l; } catch (e) { /* stockage indisponible */ }
-  return 'en';
+  return 'fr';
 })();
 
 /** Texte traduit. Les entrées « fonction » reçoivent les arguments. */
 function t(key, ...args) {
   const v = I18N[LANG][key] ?? I18N.en[key] ?? key;
   return typeof v === 'function' ? v(...args) : v;
+}
+
+/* ---------- Thème : clair (défaut) / sombre / système ---------- */
+const THEME_KEY = 'mes-objectifs:theme';
+let THEME = (() => {
+  try { const v = localStorage.getItem(THEME_KEY); if (['light', 'dark', 'system'].includes(v)) return v; } catch (e) { /* stockage indisponible */ }
+  return 'light';
+})();
+
+/** Applique le thème (attribut data-theme sur <html> + couleur de la barre système). */
+function applyTheme() {
+  document.documentElement.dataset.theme = THEME;
+  const dark = THEME === 'dark' || (THEME === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#181a1e' : '#f4f5f7');
+}
+
+function setTheme(v) {
+  THEME = v;
+  try { localStorage.setItem(THEME_KEY, v); } catch (e) { /* stockage indisponible */ }
+  applyTheme();
+  render();
 }
 
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -431,7 +464,30 @@ function seedDefaults(s) {
   return s;
 }
 
-let state = loadState() || seedDefaults(emptyState());
+/**
+ * Synchronisation configurée (URL + clé renseignées) ?
+ * Dans ce cas, AUCUN objectif par défaut n'est créé au premier lancement :
+ * ils ne le sont qu'après avoir vérifié que le compte Supabase est vide
+ * (voir handleSession), ou si l'utilisateur choisit de continuer sans compte.
+ * C'était la cause des doublons : chaque appareil créait ses propres objectifs
+ * par défaut (identifiants différents), puis les envoyait au serveur.
+ */
+const syncConfigured = () => !SUPABASE_URL.includes('COLLE_ICI') && !SUPABASE_ANON_KEY.includes('COLLE_ICI');
+
+let state = loadState() || (syncConfigured() ? emptyState() : seedDefaults(emptyState()));
+
+/** Nom normalisé pour comparer (sans casse ni espaces superflus). */
+const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+
+/** Crée les objectifs par défaut si (et seulement si) il n'y a encore ni moment ni objectif. */
+function seedIfEmpty() {
+  if (state.moments.length || state.goals.length) return false;
+  seedDefaults(state);
+  state.moments.forEach((m) => queue('moments', 'upsert', m));
+  state.goals.forEach((g) => queue('goals', 'upsert', g));
+  autoLinkGym();
+  return true;
+}
 
 /** Met une modification en file d'attente pour Supabase (la plus récente gagne). */
 function queue(table, kind, row) {
@@ -700,6 +756,7 @@ function addGoal(momentId, nom) {
   nom = nom.trim();
   if (!nom) return;
   const list = liveGoalsOf(momentId);
+  if (list.some((g) => normName(g.nom) === normName(nom))) { toast(t('alreadyExists', nom)); return; }
   const g = normGoal({
     id: uuid(), moment_id: momentId, nom,
     ordre: list.length ? list[list.length - 1].ordre + 1 : 0,
@@ -769,6 +826,7 @@ function addMoment(nom) {
   nom = nom.trim();
   if (!nom) return;
   const ms = sortedMoments();
+  if (ms.some((m) => normName(m.nom) === normName(nom))) { toast(t('alreadyExists', nom)); return; }
   const m = { id: uuid(), nom, ordre: ms.length ? ms[ms.length - 1].ordre + 1 : 0 };
   state.moments.push(m);
   queue('moments', 'upsert', m);
@@ -779,6 +837,7 @@ function renameMoment(id, nom) {
   const m = findMoment(id);
   nom = nom.trim();
   if (!m || !nom || m.nom === nom) { render(); return; }
+  if (state.moments.some((x) => x.id !== id && normName(x.nom) === normName(nom))) { toast(t('alreadyExists', nom)); render(); return; }
   m.nom = nom;
   queue('moments', 'upsert', m);
   commit();
@@ -1056,10 +1115,48 @@ function queueSnapshot() {
 }
 
 /**
- * Première connexion d'un compte sur cet appareil :
- *  - compte vide côté serveur → on y envoie les données locales ;
+ * Fusionne les données locales dans celles du serveur SANS créer de doublon :
+ * un moment, un objectif, un type de séance ou un exercice qui existe déjà
+ * côté serveur sous le même nom est rattaché à celui-ci (ses coches, séances
+ * et séries suivent). Seuls les éléments vraiment nouveaux sont envoyés.
+ */
+function mergeLocalIntoRemote(remote) {
+  const idMap = new Map();
+  const re = (id) => idMap.get(id) ?? id;
+  const match = (list, pick) => { const used = new Set(); return (x) => { const r = list.find((y) => !used.has(y.id) && pick(x, y)); if (r) used.add(r.id); return r; }; };
+
+  const findM = match(remote.moments, (x, y) => normName(x.nom) === normName(y.nom));
+  for (const m of state.moments) { const r = findM(m); if (r) idMap.set(m.id, r.id); }
+  const findG = match(remote.goals, (x, y) => normName(x.nom) === normName(y.nom) && re(x.moment_id) === y.moment_id && !x.archived_at === !y.archived_at);
+  for (const g of state.goals) { const r = findG(g); if (r) idMap.set(g.id, r.id); }
+  const findT = match(remote.workout_types || [], (x, y) => normName(x.nom) === normName(y.nom));
+  for (const x of state.workout_types) { const r = findT(x); if (r) idMap.set(x.id, r.id); }
+  const findE = match(remote.exercises || [], (x, y) => normName(x.nom) === normName(y.nom) && !x.archived_at === !y.archived_at);
+  for (const x of state.exercises) { const r = findE(x); if (r) idMap.set(x.id, r.id); }
+
+  // Éléments nouveaux uniquement (les autres existent déjà côté serveur).
+  state.moments.filter((m) => !idMap.has(m.id)).forEach((m) => queue('moments', 'upsert', m));
+  state.goals.filter((g) => !idMap.has(g.id)).forEach((g) => queue('goals', 'upsert', { ...g, moment_id: re(g.moment_id) }));
+  state.workout_types.filter((x) => !idMap.has(x.id)).forEach((x) => queue('workout_types', 'upsert', x));
+  state.exercises.filter((x) => !idMap.has(x.id)).forEach((x) => queue('exercises', 'upsert', x));
+  // Données saisies : rattachées aux éléments conservés.
+  for (const [date, map] of Object.entries(state.checks)) {
+    for (const [gid, v] of Object.entries(map)) queue('checks', 'upsert', { date, goal_id: re(gid), checked: true, valeur: typeof v === 'number' ? v : null });
+  }
+  const remoteDays = new Set((remote.days || []).map((d) => d.date));
+  for (const [date, d] of Object.entries(state.days)) if (!remoteDays.has(date)) queue('days', 'upsert', { date, ...d });
+  state.tasks.forEach((x) => queue('tasks', 'upsert', x));
+  state.workouts.forEach((w) => queue('workouts', 'upsert', { ...w, type_id: w.type_id ? re(w.type_id) : null }));
+  state.workout_sets.forEach((x) => queue('workout_sets', 'upsert', { ...x, exercise_id: re(x.exercise_id) }));
+}
+
+/**
+ * Première connexion d'un compte sur cet appareil. On charge d'abord les
+ * données du serveur, puis :
+ *  - compte vide → on y envoie les données locales, ou les objectifs par
+ *    défaut s'il n'y en a aucune (seul cas où ils sont créés) ;
  *  - appareil sans données personnelles → on prend celles du serveur ;
- *  - sinon → fusion (envoi puis récupération).
+ *  - sinon → fusion par nom, sans doublon.
  */
 let handlingSession = false;
 async function handleSession() {
@@ -1071,26 +1168,27 @@ async function handleSession() {
   setSyncStatus('busy', 'stFirstSync');
   try {
     if (state.meta.ownerId && state.meta.ownerId !== uid) {
-      state = seedDefaults(emptyState());
+      // Un autre compte était utilisé sur cet appareil : on repart de zéro.
+      state = emptyState();
       state.meta.welcomeDone = true;
     }
     const remote = await pullRemote();
     const remoteEmpty = !remote.moments.length && !remote.goals.length;
+    const localHasData = state.moments.length || state.goals.length;
     state.outbox = {};
-    if (!remoteEmpty && state.meta.pristine) {
-      applyRemote(remote);
-      state.meta.ownerId = uid;
-      state.meta.lastSync = Date.now();
-      saveState();
-      render({ background: true });
-      setSyncStatus('ok', 'stSynced');
-    } else {
+    if (remoteEmpty) {
+      if (!localHasData) seedDefaults(state);
       queueSnapshot();
-      state.meta.ownerId = uid;
-      saveState();
-      handlingSession = false;
-      await syncNow();
+    } else if (localHasData && !state.meta.pristine) {
+      mergeLocalIntoRemote(remote);
     }
+    applyRemote(remote); // serveur + opérations en attente ré-appliquées
+    autoLinkGym();
+    state.meta.ownerId = uid;
+    saveState();
+    render({ background: true });
+    handlingSession = false;
+    await syncNow();
     toast(t('dataSynced'));
   } catch (e) {
     reportSyncError(e);
@@ -1326,6 +1424,18 @@ function renderToday() {
     html += `<p class="hint">${t('hint')}</p>`;
   } else if (hasWeekly) {
     html += `<p class="hint">${t('weeklyNotCounted')}</p>`;
+  }
+
+  if (!state.moments.length && !state.goals.length && !ui.edit) {
+    const canSignIn = syncConfigured() && !session;
+    html += `<section class="card empty-state">
+      <h2>${t('emptyTitle')}</h2>
+      <p class="muted small">${canSignIn ? t('emptyDesc') : t('emptyDescLocal')}</p>
+      <div class="row">
+        ${canSignIn ? `<button class="btn btn-primary" data-action="open-settings">${t('signIn')}</button>` : ''}
+        <button class="btn" data-action="seed-defaults">${t('createDefaults')}</button>
+      </div>
+    </section>`;
   }
 
   html += renderTrainingBlock(day);
@@ -1717,6 +1827,10 @@ function renderSettings() {
       <h2>${welcome ? t('welcome') : t('settings')}</h2>
       <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
     </div>
+    <h3 class="section-title">${t('theme')}</h3>
+    <div class="segmented" role="group" aria-label="${t('theme')}">
+      ${['light', 'dark', 'system'].map((v) => `<button data-action="theme" data-value="${v}" class="${THEME === v ? 'on' : ''}">${t('theme' + capitalize(v))}</button>`).join('')}
+    </div>
     <h3 class="section-title">${t('language')}</h3>
     <div class="segmented" role="group" aria-label="${t('language')}">
       <button data-action="lang" data-lang="en" class="${LANG === 'en' ? 'on' : ''}">English</button>
@@ -1724,7 +1838,7 @@ function renderSettings() {
     </div>
     <h3 class="section-title">${t('accountSync')}</h3>
     ${account}
-    ${welcome ? `<button class="btn btn-ghost full" data-action="close-dialog">${t('continueWithout')}</button>` : `
+    ${welcome ? `<button class="btn btn-ghost full" data-action="continue-local">${t('continueWithout')}</button>` : `
     <h3 class="section-title">${t('backup')}</h3>
     <p class="muted small">${t('backupDesc')}</p>
     <button class="btn" data-action="export">${t('export')}</button>
@@ -1965,7 +2079,7 @@ function renderTrainingBlock(day) {
 
 /** Relie automatiquement (une fois) l'objectif « Salle de sport » au journal. */
 function autoLinkGym() {
-  if (state.meta.gymLinked) return;
+  if (state.meta.gymLinked || !state.goals.length) return;
   state.meta.gymLinked = true;
   if (state.goals.some((g) => g.module === 'gym')) return;
   const g = state.goals.find((x) => !x.archived_at && /(salle de sport|gym|musculation|workout|fitness|sport)/i.test(x.nom));
@@ -2171,6 +2285,7 @@ function openGymDay(day) {
 function addExercise(nom, groupe) {
   nom = nom.trim();
   if (!nom) return;
+  if (liveExercises().some((e) => normName(e.nom) === normName(nom))) { toast(t('alreadyExists', nom)); return; }
   const x = { id: uuid(), nom, groupe: GROUPS.includes(groupe) ? groupe : 'other', archived_at: null };
   state.exercises.push(x);
   queue('exercises', 'upsert', x);
@@ -2195,6 +2310,7 @@ function addType(nom) {
   nom = nom.trim();
   if (!nom) return;
   const list = sortedTypes();
+  if (list.some((x) => normName(x.nom) === normName(nom))) { toast(t('alreadyExists', nom)); return; }
   const x = { id: uuid(), nom, ordre: list.length ? list[list.length - 1].ordre + 1 : 0 };
   state.workout_types.push(x);
   queue('workout_types', 'upsert', x);
@@ -2564,6 +2680,9 @@ document.addEventListener('click', async (e) => {
     case 'wo-save': saveWorkout(); break;
     case 'wo-delete': deleteWorkout(); break;
     case 'lang': setLang(btn.dataset.lang); break;
+    case 'theme': setTheme(value); break;
+    case 'seed-defaults': if (seedIfEmpty()) commit(); break;
+    case 'continue-local': $('#dlg-settings').close(); if (seedIfEmpty()) commit(); break;
     case 'open-settings': openSettings(); break;
     case 'close-dialog': btn.closest('dialog').close(); break;
     case 'export': exportData(); break;
@@ -2701,6 +2820,8 @@ window.addEventListener('online', () => { if (session) syncNow(); });
 window.addEventListener('offline', () => { if (session) setSyncStatus('offline', 'stOffline'); });
 
 /* ---------- Démarrage ---------- */
+applyTheme();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (THEME === 'system') applyTheme(); });
 autoLinkGym();
 saveState();
 setTab('today');

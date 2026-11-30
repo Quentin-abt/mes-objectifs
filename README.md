@@ -6,7 +6,7 @@ Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée su
 - **Fréquences** : quotidien, jours précis de la semaine, ou **X fois par semaine** avec compteur hebdomadaire (2/3).
 - **Calendrier** : heatmap à une seule teinte (intensité = % réalisé), jours excusés hachurés, point = note. Un clic affiche le détail du jour et sa note.
 - **Statistiques** : taux du mois et écart avec le mois précédent (en points), séries, taux par jour de la semaine, détail par objectif, totaux cumulés des objectifs chiffrés.
-- **Langue** : anglais par défaut, bouton **EN / FR** en haut (mémorisé par appareil).
+- **Langue** : français par défaut, anglais disponible dans les réglages (mémorisé par appareil).
 - Fonctionne hors ligne ; synchronisation automatique au retour du réseau.
 
 ### Règles de calcul
@@ -26,11 +26,18 @@ Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée su
 
 ## ⚠️ Mise à jour de la base (à faire AVANT de fusionner)
 
-Les versions 2 et 3 ajoutent des colonnes et des tables. **Exécutez d'abord la migration**, sinon la synchronisation se met en pause. Aucune donnée n'est perdue : les modifications restent en attente sur l'appareil, et un message « mise à jour de la base requise » s'affiche.
+Exécutez dans Supabase → **SQL Editor** → **New query** → **Run**, dans l'ordre, les scripts pas encore lancés :
 
-1. Supabase → **SQL Editor** → **New query**.
-2. Collez tout le contenu de [`supabase-migration-v3.sql`](supabase-migration-v3.sql) (il inclut la v2) → **Run** → *Success*.
-3. Ensuite seulement : fusionnez la pull request sur GitHub.
+1. [`supabase-migration-v3.sql`](supabase-migration-v3.sql) — nouvelles colonnes et tables (inclut la v2).
+2. [`supabase-migration-v4-doublons.sql`](supabase-migration-v4-doublons.sql) — supprime les doublons (garde le plus ancien, rattache les coches) et ajoute des contraintes uniques.
+
+Les deux scripts peuvent être relancés sans risque. Si la base n'est pas à jour, la synchronisation se met en pause sans perte de données.
+
+### Objectifs par défaut et doublons
+Les objectifs par défaut ne sont créés qu'**après** avoir vérifié que le compte Supabase est vide (ou si l'on choisit « Continuer sans compte »). À la première connexion d'un appareil, ses données sont fusionnées **par nom** avec celles du compte : un moment ou un objectif qui existe déjà n'est jamais recréé. La base refuse en plus tout doublon (contraintes uniques).
+
+### Thème et langue
+Réglages (roue dentée) : thème **Clair** (par défaut), **Sombre** ou **Système**, et langue **Français** (par défaut) / English.
 
 ## Fichiers
 
@@ -45,6 +52,7 @@ Les versions 2 et 3 ajoutent des colonnes et des tables. **Exécutez d'abord la 
 | `supabase.sql` | Script complet pour une installation neuve (tables + RLS) |
 | `supabase-migration-v2.sql` | Migration v1 → v2 (incluse dans la v3) |
 | `supabase-migration-v3.sql` | Migration vers la v3 (inclut la v2), sans perte de données |
+| `supabase-migration-v4-doublons.sql` | Nettoyage des doublons + contraintes uniques |
 
 ---
 
