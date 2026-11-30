@@ -2,6 +2,8 @@
 
 Application de suivi d'objectifs quotidiens (habit tracker). PWA en HTML/CSS/JS vanilla, hébergée sur GitHub Pages, synchronisée entre téléphone et PC avec Supabase.
 
+- **Langue** : anglais par défaut, bouton **EN / FR** en haut de l'écran (mémorisé sur chaque appareil). Les textes sont dans la section « 2b. LANGUES » de `app.js`.
+- **Design** : thème sombre noir & blanc, couleurs réservées aux scores (gris / rouge / orange / vert).
 - **Aujourd'hui** : grosses cases à cocher, progression du jour, flèches ← → pour revenir sur un oubli, bouton **Modifier** pour tout personnaliser (renommer, déplacer, jours actifs, moments…).
 - **Calendrier** : chaque jour coloré selon le % réalisé, un clic ouvre le jour.
 - **Stats** : anneau du mois, un anneau par objectif, série actuelle et meilleure série.
@@ -12,8 +14,8 @@ Application de suivi d'objectifs quotidiens (habit tracker). PWA en HTML/CSS/JS 
 | Fichier | Rôle |
 |---|---|
 | `index.html` | Structure de la page |
-| `style.css` | Design (mobile-first, mode sombre automatique, 3 colonnes sur PC) |
-| `app.js` | Toute la logique (état local, écrans, synchronisation). **Configuration Supabase en haut du fichier.** |
+| `style.css` | Design (thème sombre, mobile-first, 3 colonnes sur PC) |
+| `app.js` | Toute la logique (état local, traductions EN/FR, écrans, synchronisation). **Configuration Supabase en haut du fichier.** |
 | `manifest.json` | Déclaration PWA (nom, icônes, couleurs) |
 | `sw.js` | Service worker (ouverture hors ligne) |
 | `icons/` | Icônes PNG (+ `make_icons.py` pour les regénérer) |

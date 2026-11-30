@@ -6,7 +6,7 @@
    - Les appels à Supabase ne sont jamais mis en cache.
    Pensez à changer CACHE_VERSION quand vous modifiez l'app.
    ===================================================================== */
-const CACHE_VERSION = 'mes-objectifs-v3';
+const CACHE_VERSION = 'mes-objectifs-v4';
 const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js';
 const ASSETS = [
   './',
@@ -59,13 +59,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Autres fichiers (même origine ou CDN) : cache d'abord, rafraîchi en arrière-plan.
-  if (url.origin === self.location.origin || req.url === SUPABASE_CDN) {
+  // Autres fichiers (même origine, CDN, police Google) : cache d'abord, rafraîchi en arrière-plan.
+  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  if (url.origin === self.location.origin || req.url === SUPABASE_CDN || isFont) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_VERSION);
       const cached = await cache.match(req, { ignoreSearch: true });
       const network = fetch(req).then((res) => {
-        if (res && res.ok) cache.put(req, res.clone());
+        if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
         return res;
       }).catch(() => null);
       return cached || (await network) || Response.error();

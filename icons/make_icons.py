@@ -3,7 +3,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).parent
-BG_TOP, BG_BOTTOM = (108, 108, 232), (79, 70, 200)
+BG_TOP, BG_BOTTOM = (34, 34, 40), (8, 8, 10)
 
 
 def icon(size, maskable=False):
@@ -33,7 +33,7 @@ def icon(size, maskable=False):
     r = 0.32 * s * k
     w = int(0.06 * s * k)
     box = [c - r, c - r, c + r, c + r]
-    d.ellipse(box, outline=(255, 255, 255, 80), width=w)
+    d.ellipse(box, outline=(70, 70, 80, 255), width=w)
     d.arc(box, start=-90, end=200, fill=(255, 255, 255, 255), width=w)
     # coche
     d.line([p(0.36, 0.52), p(0.46, 0.62), p(0.65, 0.41)], fill=(255, 255, 255, 255),
