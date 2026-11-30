@@ -32,6 +32,12 @@
       <img src="icons/icon-192.png" alt="" width="30" height="30">
       <span id="brand-name">My Goals</span>
     </div>
+    <!-- Navigation PC -->
+    <nav class="desk-nav segmented" aria-label="Navigation">
+      <button data-action="tab" data-tab="today" data-i18n="navOverview">Overview</button>
+      <button data-action="tab" data-tab="week" data-i18n="tabWeek">Week</button>
+      <button data-action="tab" data-tab="gym" data-i18n="tabGym">Training</button>
+    </nav>
     <div class="topbar-actions">
       <!-- Sélecteur de langue -->
       <div class="lang-switch" role="group" aria-label="Language">
@@ -50,6 +56,8 @@
     <section id="view-today" class="panel view" data-view="today"></section>
     <section id="view-calendar" class="panel view" data-view="calendar"></section>
     <section id="view-stats" class="panel view" data-view="stats"></section>
+    <section id="view-week" class="panel view wide" data-view="week"></section>
+    <section id="view-gym" class="panel view wide" data-view="gym"></section>
   </main>
 
   <!-- Navigation par onglets (mobile) -->
@@ -58,6 +66,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
       <span data-i18n="tabToday">Today</span>
     </button>
+    <button data-action="tab" data-tab="week" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8.5 9v11M15.5 9v11"/></svg>
+      <span data-i18n="tabWeek">Week</span>
+    </button>
     <button data-action="tab" data-tab="calendar" class="tab">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
       <span data-i18n="tabCalendar">Calendar</span>
@@ -65,6 +77,10 @@
     <button data-action="tab" data-tab="stats" class="tab">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg>
       <span data-i18n="tabStats">Stats</span>
+    </button>
+    <button data-action="tab" data-tab="gym" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.66 21.49a2 2 0 1 1-2.83-2.83l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.37-6.36a2 2 0 1 1 2.83 2.83l-1.77 1.77a2 2 0 1 1 2.83 2.83z"/><path d="m21.5 21.5-1.4-1.4M3.9 3.9 2.5 2.5"/><path d="M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z"/></svg>
+      <span data-i18n="tabGym">Training</span>
     </button>
   </nav>
 
@@ -87,6 +103,11 @@
         <button value="ok" class="btn btn-danger" id="confirm-ok">Delete</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Fenêtre : séance d'entraînement -->
+  <dialog id="dlg-workout" class="sheet sheet-wide">
+    <div class="sheet-inner" id="workout-body"></div>
   </dialog>
 
   <!-- Fenêtre : excuser un jour -->

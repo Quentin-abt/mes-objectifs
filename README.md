@@ -16,12 +16,20 @@ Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée su
 - Jour excusé : exclu de toutes les statistiques, neutre pour les séries.
 - « Jours actifs » = jours où au moins un objectif existait (hors jours excusés).
 
-## ⚠️ Mise à jour vers la version 2 (à faire AVANT de fusionner)
+- **Planification** : navigation vers les jours, semaines et mois à venir ; **vue Semaine** (7 colonnes sur PC, liste sur mobile) ; **tâches ponctuelles** avec heure facultative (statut fait / pas fait, hors taux de réalisation) ; note sur n'importe quel jour. Les jours à venir ne se cochent pas et ne comptent pas dans les stats.
+- **Module Sport** (objectif relié au « Journal d'entraînement », détecté automatiquement pour « Salle de sport » / « Gym », réglable dans les options de l'objectif) :
+  - séance = date, type (Push / Pull / Jambes / Full body, personnalisables), durée, note ; exercices avec séries (répétitions × kg) ;
+  - « Répéter la dernière séance » du même type ; séances planifiées à l'avance, pré-remplies le jour venu ;
+  - enregistrer une séance coche l'objectif sport du jour ;
+  - bibliothèque d'exercices avec groupe musculaire ;
+  - graphiques SVG : charge max et volume par exercice, records (charge max, 1RM estimé – formule d'Epley), séances par semaine sur 12 semaines, volume par groupe musculaire du mois.
 
-La version 2 ajoute des colonnes et une table. **Exécutez d'abord la migration**, sinon la synchronisation se met en pause (aucune donnée n'est perdue : les modifications restent en attente sur l'appareil, et un message « mise à jour de la base requise » s'affiche).
+## ⚠️ Mise à jour de la base (à faire AVANT de fusionner)
+
+Les versions 2 et 3 ajoutent des colonnes et des tables. **Exécutez d'abord la migration**, sinon la synchronisation se met en pause. Aucune donnée n'est perdue : les modifications restent en attente sur l'appareil, et un message « mise à jour de la base requise » s'affiche.
 
 1. Supabase → **SQL Editor** → **New query**.
-2. Collez tout le contenu de [`supabase-migration-v2.sql`](supabase-migration-v2.sql) → **Run** → *Success*.
+2. Collez tout le contenu de [`supabase-migration-v3.sql`](supabase-migration-v3.sql) (il inclut la v2) → **Run** → *Success*.
 3. Ensuite seulement : fusionnez la pull request sur GitHub.
 
 ## Fichiers
@@ -35,7 +43,8 @@ La version 2 ajoute des colonnes et une table. **Exécutez d'abord la migration*
 | `sw.js` | Service worker (ouverture hors ligne) |
 | `icons/` | Icônes PNG (+ `make_icons.py` pour les regénérer) |
 | `supabase.sql` | Script complet pour une installation neuve (tables + RLS) |
-| `supabase-migration-v2.sql` | Migration v1 → v2 sans perte de données |
+| `supabase-migration-v2.sql` | Migration v1 → v2 (incluse dans la v3) |
+| `supabase-migration-v3.sql` | Migration vers la v3 (inclut la v2), sans perte de données |
 
 ---
 
