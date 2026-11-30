@@ -4,13 +4,16 @@
    Organisation du fichier :
      1. Configuration Supabase
      2. Utilitaires (dates, nombres, DOM, identifiants)
-     3. Langues (EN par défaut / FR)
+     3. Langues (FR par défaut / EN)
      4. État local + persistance (localStorage) + file d'attente de sync
      5. Règles métier (activité d'un objectif, scores, semaines, séries)
      6. Actions de l'utilisateur
      7. Synchronisation Supabase
      8. Rendu des écrans
      9. Événements + démarrage
+
+   (Le module Sport a été retiré à la demande : ses tables Supabase restent
+   intactes mais ne sont plus utilisées.)
 
    Modèle :
      - objectif « check » (à cocher) ou « number » (valeur chiffrée + cible) ;
@@ -31,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.2.0';
 const STORE_KEY = 'mes-objectifs:v1';
 const LANG_KEY = 'mes-objectifs:lang';
 
@@ -104,7 +107,7 @@ function ask(message, okLabel) {
 }
 
 /* =====================================================================
-   3. LANGUES (anglais par défaut, français en option)
+   3. LANGUES (français par défaut, anglais en option)
    Tous les textes de l'interface sont ici : t('clé', ...args).
    Pour ajouter un texte : même clé dans `en` et `fr`.
    ===================================================================== */
@@ -189,7 +192,7 @@ const I18N = {
     stError: 'Sync error', stSchema: 'Database update required: run supabase-migration-v3.sql (see README)',
     dataSynced: 'Data synced',
     // Navigation v3
-    tabWeek: 'Week', tabGym: 'Training', navOverview: 'Overview',
+    tabWeek: 'Week', navOverview: 'Overview',
     // Planning
     tomorrow: 'Tomorrow', plannedDay: 'Planned',
     plannedGoals: (n) => `${n} goal${n === 1 ? '' : 's'} scheduled`,
@@ -197,35 +200,16 @@ const I18N = {
     tasks: 'Tasks', addTask: 'Add', taskPlaceholder: 'Task (e.g. Appointment)', time: 'Time',
     noTasks: 'No tasks', deleteTask: 'Delete task', tasksDone: (d, n) => `${d}/${n} done`,
     week: 'Week', weekNo: (n) => `Week ${n}`, currentWeek: 'Current week', addTaskShort: 'Task',
-    // Training (day view)
-    training: 'Training', logSession: 'Log session', planSession: 'Plan session',
-    plannedSession: 'Planned', startSession: 'Start', openLog: 'Open workout log',
-    // Training module
-    gymTitle: 'Workout log', newSession: 'New session', recentSessions: 'Recent sessions',
-    upcomingSessions: 'Planned sessions', noSessions: 'No sessions yet.',
-    session: 'Session', sessionPlannedTitle: 'Planned session', date: 'Date', sessionType: 'Type',
-    duration: 'Duration (min)', exercises: 'Exercises', chooseExercise: 'Add an exercise…',
-    addSet: 'Add set', set: 'Set', reps: 'Reps', kg: 'kg', removeExercise: 'Remove exercise', removeSet: 'Remove set',
-    repeatLast: (x) => `Repeat last ${x} session`, noPrevious: 'No previous session of this type.',
-    save: 'Save', deleteSession: 'Delete', confirmDeleteSession: 'Delete this session and its sets?',
-    sessionSaved: 'Session saved. Training goal checked.', sessionPlanned: 'Session planned.',
-    volume: 'Volume', setsN: (n) => `${n} set${n === 1 ? '' : 's'}`, exN: (n) => `${n} exercise${n === 1 ? '' : 's'}`,
-    noType: 'No type', notePlaceholderSession: 'Note (optional)',
-    library: 'Exercise library', exerciseName: 'Exercise name', muscleGroup: 'Muscle group',
-    confirmDeleteExercise: (n) => `Remove “${n}” from the library?\nPast sessions keep their data.`,
-    loadDefaults: 'Load default library', emptyLibrary: 'The library is empty.',
-    types: 'Session types', typeName: 'Type name',
-    confirmDeleteType: (n) => `Delete the type “${n}”?\nSessions keep their data.`,
-    progress: 'Progress by exercise', maxLoad: 'Max load (kg)', volumeKg: 'Volume per session (kg)',
-    records: 'Personal records', maxKg: 'Max load', e1rm: 'Best est. 1RM', recent: 'recent',
-    sessionsPerWeek: 'Sessions per week · last 12 weeks', groupVolume: (m) => `Volume by muscle group · ${m}`,
-    noChartData: 'Not enough data yet.', exerciseLabel: 'Exercise',
-    groups: { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', legs: 'Legs', core: 'Core', other: 'Other' },
-    defaultTypes: ['Push', 'Pull', 'Legs', 'Full body'],
-    defaultExercises: [['Bench press', 'chest'], ['Incline dumbbell press', 'chest'], ['Overhead press', 'shoulders'], ['Lateral raise', 'shoulders'],
-      ['Triceps pushdown', 'arms'], ['Biceps curl', 'arms'], ['Pull-up', 'back'], ['Barbell row', 'back'], ['Lat pulldown', 'back'], ['Deadlift', 'back'],
-      ['Squat', 'legs'], ['Romanian deadlift', 'legs'], ['Leg press', 'legs'], ['Plank', 'core']],
-    linkModule: 'Linked module', moduleNone: 'None', moduleGym: 'Workout log',
+    theme: 'Theme', themeLight: 'Light', themeDark: 'Dark', themeSystem: 'System',
+    alreadyExists: (n) => `“${n}” already exists.`,
+    emptyTitle: 'No goals yet',
+    emptyDesc: 'Sign in to load your goals, or start with the default goals.',
+    emptyDescLocal: 'Start with the default goals, or add your own moments with Edit.',
+    createDefaults: 'Create default goals', signIn: 'Sign in',
+    weekRateLabel: (n) => `Completion rate · week ${n}`, vsPrevWeek: (d) => `${d} pts vs previous week`, vsPrevWeekPartial: (d) => `${d} pts vs same days last week`, noPrevWeek: 'No data for the previous week',
+    perfectDays: 'Days at 100%', excusedShort: 'Exc.', weekAtGlance: 'The 7 days', trend8: 'Trend · last 8 weeks',
+    weekShort: 'W', weekShortRate: 'Week', upcomingWeek: 'Coming up this week', weekPlanning: 'Planning',
+    stDone: 'Done', stPartial: 'Partial', stMissed: 'Missed', stOff: 'Not scheduled', stOpen: 'Not done',
   },
 
   fr: {
@@ -301,53 +285,57 @@ const I18N = {
     stSyncing: 'Synchronisation…', stFirstSync: 'Première synchronisation…', stSynced: 'Synchronisé', stPending: 'Modifications en attente…',
     stError: 'Erreur de synchronisation', stSchema: 'Mise à jour de la base requise : exécutez supabase-migration-v3.sql (voir README)',
     dataSynced: 'Données synchronisées',
-    tabWeek: 'Semaine', tabGym: 'Sport', navOverview: 'Vue d’ensemble',
+    tabWeek: 'Semaine', navOverview: 'Vue d’ensemble',
     tomorrow: 'Demain', plannedDay: 'Prévu',
     plannedGoals: (n) => `${n} objectif${n > 1 ? 's' : ''} prévu${n > 1 ? 's' : ''}`,
     futureLocked: 'Les jours à venir se planifient mais ne se cochent pas.',
     tasks: 'Tâches', addTask: 'Ajouter', taskPlaceholder: 'Tâche (ex : Rendez-vous)', time: 'Heure',
     noTasks: 'Aucune tâche', deleteTask: 'Supprimer la tâche', tasksDone: (d, n) => `${d}/${n} faites`,
     week: 'Semaine', weekNo: (n) => `Semaine ${n}`, currentWeek: 'Semaine en cours', addTaskShort: 'Tâche',
-    training: 'Entraînement', logSession: 'Saisir une séance', planSession: 'Planifier une séance',
-    plannedSession: 'Prévue', startSession: 'Commencer', openLog: 'Ouvrir le journal',
-    gymTitle: 'Journal d’entraînement', newSession: 'Nouvelle séance', recentSessions: 'Séances récentes',
-    upcomingSessions: 'Séances planifiées', noSessions: 'Aucune séance pour l’instant.',
-    session: 'Séance', sessionPlannedTitle: 'Séance planifiée', date: 'Date', sessionType: 'Type',
-    duration: 'Durée (min)', exercises: 'Exercices', chooseExercise: 'Ajouter un exercice…',
-    addSet: 'Ajouter une série', set: 'Série', reps: 'Rép.', kg: 'kg', removeExercise: 'Retirer l’exercice', removeSet: 'Retirer la série',
-    repeatLast: (x) => `Répéter la dernière séance ${x}`, noPrevious: 'Aucune séance précédente de ce type.',
-    save: 'Enregistrer', deleteSession: 'Supprimer', confirmDeleteSession: 'Supprimer cette séance et ses séries ?',
-    sessionSaved: 'Séance enregistrée. Objectif sport coché.', sessionPlanned: 'Séance planifiée.',
-    volume: 'Volume', setsN: (n) => `${n} série${n > 1 ? 's' : ''}`, exN: (n) => `${n} exercice${n > 1 ? 's' : ''}`,
-    noType: 'Sans type', notePlaceholderSession: 'Note (facultatif)',
-    library: 'Bibliothèque d’exercices', exerciseName: 'Nom de l’exercice', muscleGroup: 'Groupe musculaire',
-    confirmDeleteExercise: (n) => `Retirer « ${n} » de la bibliothèque ?\nLes séances passées conservent leurs données.`,
-    loadDefaults: 'Charger la bibliothèque par défaut', emptyLibrary: 'La bibliothèque est vide.',
-    types: 'Types de séance', typeName: 'Nom du type',
-    confirmDeleteType: (n) => `Supprimer le type « ${n} » ?\nLes séances conservent leurs données.`,
-    progress: 'Progression par exercice', maxLoad: 'Charge max (kg)', volumeKg: 'Volume par séance (kg)',
-    records: 'Records personnels', maxKg: 'Charge max', e1rm: 'Meilleur 1RM estimé', recent: 'récent',
-    sessionsPerWeek: 'Séances par semaine · 12 dernières semaines', groupVolume: (m) => `Volume par groupe musculaire · ${m}`,
-    noChartData: 'Pas encore assez de données.', exerciseLabel: 'Exercice',
-    groups: { chest: 'Pectoraux', back: 'Dos', shoulders: 'Épaules', arms: 'Bras', legs: 'Jambes', core: 'Gainage', other: 'Autre' },
-    defaultTypes: ['Push', 'Pull', 'Jambes', 'Full body'],
-    defaultExercises: [['Développé couché', 'chest'], ['Développé incliné haltères', 'chest'], ['Développé militaire', 'shoulders'], ['Élévations latérales', 'shoulders'],
-      ['Extension triceps poulie', 'arms'], ['Curl biceps', 'arms'], ['Tractions', 'back'], ['Rowing barre', 'back'], ['Tirage vertical', 'back'], ['Soulevé de terre', 'back'],
-      ['Squat', 'legs'], ['Soulevé de terre jambes tendues', 'legs'], ['Presse à cuisses', 'legs'], ['Gainage', 'core']],
-    linkModule: 'Module relié', moduleNone: 'Aucun', moduleGym: 'Journal d’entraînement',
+    theme: 'Thème', themeLight: 'Clair', themeDark: 'Sombre', themeSystem: 'Système',
+    alreadyExists: (n) => `« ${n} » existe déjà.`,
+    emptyTitle: 'Aucun objectif pour l’instant',
+    emptyDesc: 'Connectez-vous pour récupérer vos objectifs, ou commencez avec les objectifs par défaut.',
+    emptyDescLocal: 'Commencez avec les objectifs par défaut, ou ajoutez vos propres moments avec Modifier.',
+    createDefaults: 'Créer les objectifs par défaut', signIn: 'Se connecter',
+    weekRateLabel: (n) => `Taux de réalisation · semaine ${n}`, vsPrevWeek: (d) => `${d} pts vs semaine précédente`, vsPrevWeekPartial: (d) => `${d} pts vs mêmes jours la semaine précédente`, noPrevWeek: 'Pas de données la semaine précédente',
+    perfectDays: 'Jours à 100 %', excusedShort: 'Exc.', weekAtGlance: 'Les 7 jours', trend8: 'Tendance · 8 dernières semaines',
+    weekShort: 'S', weekShortRate: 'Sem.', upcomingWeek: 'À venir cette semaine', weekPlanning: 'Planification',
+    stDone: 'Fait', stPartial: 'Partiel', stMissed: 'Raté', stOff: 'Non prévu', stOpen: 'Pas fait',
   },
 };
 
-/** Langue choisie sur cet appareil (anglais par défaut). */
+/** Langue choisie sur cet appareil (français par défaut). */
 let LANG = (() => {
   try { const l = localStorage.getItem(LANG_KEY); if (l && I18N[l]) return l; } catch (e) { /* stockage indisponible */ }
-  return 'en';
+  return 'fr';
 })();
 
 /** Texte traduit. Les entrées « fonction » reçoivent les arguments. */
 function t(key, ...args) {
   const v = I18N[LANG][key] ?? I18N.en[key] ?? key;
   return typeof v === 'function' ? v(...args) : v;
+}
+
+/* ---------- Thème : clair (défaut) / sombre / système ---------- */
+const THEME_KEY = 'mes-objectifs:theme';
+let THEME = (() => {
+  try { const v = localStorage.getItem(THEME_KEY); if (['light', 'dark', 'system'].includes(v)) return v; } catch (e) { /* stockage indisponible */ }
+  return 'light';
+})();
+
+/** Applique le thème (attribut data-theme sur <html> + couleur de la barre système). */
+function applyTheme() {
+  document.documentElement.dataset.theme = THEME;
+  const dark = THEME === 'dark' || (THEME === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#181a1e' : '#f4f5f7');
+}
+
+function setTheme(v) {
+  THEME = v;
+  try { localStorage.setItem(THEME_KEY, v); } catch (e) { /* stockage indisponible */ }
+  applyTheme();
+  render();
 }
 
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -357,10 +345,13 @@ const formatLongDate = (s) => capitalize(parseDk(s).toLocaleDateString(t('locale
 /** Nombre formaté (1 décimale max) dans la langue courante. */
 const fmt = (n, digits = 1) => new Intl.NumberFormat(t('locale'), { maximumFractionDigits: digits }).format(n);
 
-/** Total avec unité ; les minutes au-delà d'une heure sont affichées en heures. */
+/** Total avec unité ; les minutes au-delà d'une heure sont affichées « 4 h 30 ». */
 function fmtAmount(v, unit) {
   const u = (unit || '').trim();
-  if (/^(min|mins|minute|minutes)$/i.test(u) && v >= 60) return `${fmt(v / 60)} h`;
+  if (/^(min|mins|minute|minutes)$/i.test(u) && v >= 60) {
+    const m = Math.round(v);
+    return `${Math.floor(m / 60)} h${m % 60 ? ` ${pad(m % 60)}` : ''}`;
+  }
   return `${fmt(v)}${u ? ` ${u}` : ''}`;
 }
 
@@ -373,7 +364,7 @@ function fmtAmount(v, unit) {
                  jours_actifs, fois_semaine, created_at, archived_at }],
      checks:  { "AAAA-MM-JJ": { goalId: true | valeur } }
      days:    { "AAAA-MM-JJ": { excuse, raison, note } }
-     workout_types, exercises, workouts, workout_sets, tasks : listes (id)
+     tasks:   [{ id, date, titre, heure, done, ordre, created_at }]
      outbox:  { clé: { table, kind, row, t } }      (modifs pas encore envoyées)
      meta:    { ownerId, pristine, lastSync, welcomeDone }
    }
@@ -381,8 +372,8 @@ function fmtAmount(v, unit) {
 function emptyState() {
   return {
     moments: [], goals: [], checks: {}, days: {}, outbox: {},
-    workout_types: [], exercises: [], workouts: [], workout_sets: [], tasks: [],
-    meta: { ownerId: null, pristine: true, lastSync: null, welcomeDone: false, gymLinked: false },
+    tasks: [],
+    meta: { ownerId: null, pristine: true, lastSync: null, welcomeDone: false },
   };
 }
 
@@ -408,7 +399,10 @@ function loadState() {
       const st = { ...emptyState(), ...s, meta: { ...emptyState().meta, ...(s.meta || {}) } };
       st.goals = (st.goals || []).map(normGoal);
       st.days ||= {};
-      for (const k of ['workout_types', 'exercises', 'workouts', 'workout_sets', 'tasks']) st[k] ||= [];
+      st.tasks ||= [];
+      // Module Sport retiré : on efface ses anciennes données locales et opérations en attente.
+      for (const k of ['workout_types', 'exercises', 'workouts', 'workout_sets']) delete st[k];
+      for (const [key, op] of Object.entries(st.outbox || {})) if (!['moments', 'goals', 'checks', 'days', 'tasks'].includes(op.table)) delete st.outbox[key];
       return st;
     }
   } catch (e) { console.warn('Lecture du stockage local impossible', e); }
@@ -431,7 +425,29 @@ function seedDefaults(s) {
   return s;
 }
 
-let state = loadState() || seedDefaults(emptyState());
+/**
+ * Synchronisation configurée (URL + clé renseignées) ?
+ * Dans ce cas, AUCUN objectif par défaut n'est créé au premier lancement :
+ * ils ne le sont qu'après avoir vérifié que le compte Supabase est vide
+ * (voir handleSession), ou si l'utilisateur choisit de continuer sans compte.
+ * C'était la cause des doublons : chaque appareil créait ses propres objectifs
+ * par défaut (identifiants différents), puis les envoyait au serveur.
+ */
+const syncConfigured = () => !SUPABASE_URL.includes('COLLE_ICI') && !SUPABASE_ANON_KEY.includes('COLLE_ICI');
+
+let state = loadState() || (syncConfigured() ? emptyState() : seedDefaults(emptyState()));
+
+/** Nom normalisé pour comparer (sans casse ni espaces superflus). */
+const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+
+/** Crée les objectifs par défaut si (et seulement si) il n'y a encore ni moment ni objectif. */
+function seedIfEmpty() {
+  if (state.moments.length || state.goals.length) return false;
+  seedDefaults(state);
+  state.moments.forEach((m) => queue('moments', 'upsert', m));
+  state.goals.forEach((g) => queue('goals', 'upsert', g));
+  return true;
+}
 
 /** Met une modification en file d'attente pour Supabase (la plus récente gagne). */
 function queue(table, kind, row) {
@@ -700,6 +716,7 @@ function addGoal(momentId, nom) {
   nom = nom.trim();
   if (!nom) return;
   const list = liveGoalsOf(momentId);
+  if (list.some((g) => normName(g.nom) === normName(nom))) { toast(t('alreadyExists', nom)); return; }
   const g = normGoal({
     id: uuid(), moment_id: momentId, nom,
     ordre: list.length ? list[list.length - 1].ordre + 1 : 0,
@@ -769,6 +786,7 @@ function addMoment(nom) {
   nom = nom.trim();
   if (!nom) return;
   const ms = sortedMoments();
+  if (ms.some((m) => normName(m.nom) === normName(nom))) { toast(t('alreadyExists', nom)); return; }
   const m = { id: uuid(), nom, ordre: ms.length ? ms[ms.length - 1].ordre + 1 : 0 };
   state.moments.push(m);
   queue('moments', 'upsert', m);
@@ -779,6 +797,7 @@ function renameMoment(id, nom) {
   const m = findMoment(id);
   nom = nom.trim();
   if (!m || !nom || m.nom === nom) { render(); return; }
+  if (state.moments.some((x) => x.id !== id && normName(x.nom) === normName(nom))) { toast(t('alreadyExists', nom)); render(); return; }
   m.nom = nom;
   queue('moments', 'upsert', m);
   commit();
@@ -907,20 +926,16 @@ async function fetchAll(table, build) {
  */
 const SYNC_TABLES = [
   { name: 'moments', cols: ['id', 'nom', 'ordre'] },
-  { name: 'goals', cols: ['id', 'moment_id', 'nom', 'ordre', 'type', 'cible', 'unite', 'jours_actifs', 'fois_semaine', 'module', 'created_at', 'archived_at'], nullableFk: 'moment_id' },
+  { name: 'goals', cols: ['id', 'moment_id', 'nom', 'ordre', 'type', 'cible', 'unite', 'jours_actifs', 'fois_semaine', 'created_at', 'archived_at'], nullableFk: 'moment_id' },
   { name: 'checks', cols: ['date', 'goal_id', 'checked', 'valeur'], conflict: 'user_id,date,goal_id' },
   { name: 'days', cols: ['date', 'excuse', 'raison', 'note'], conflict: 'user_id,date' },
-  { name: 'workout_types', cols: ['id', 'nom', 'ordre'] },
-  { name: 'exercises', cols: ['id', 'nom', 'groupe', 'archived_at'] },
-  { name: 'workouts', cols: ['id', 'date', 'type_id', 'duree_min', 'note', 'statut', 'created_at'], nullableFk: 'type_id' },
-  { name: 'workout_sets', cols: ['id', 'workout_id', 'exercise_id', 'ex_ordre', 'set_ordre', 'reps', 'kg'] },
   { name: 'tasks', cols: ['id', 'date', 'titre', 'heure', 'done', 'ordre', 'created_at'] },
 ];
 const TABLE = Object.fromEntries(SYNC_TABLES.map((x) => [x.name, x]));
 /** Tables simples (listes d'objets avec id) gérées génériquement. */
-const LIST_TABLES = ['workout_types', 'exercises', 'workouts', 'workout_sets', 'tasks'];
+const LIST_TABLES = ['tasks'];
 /** Ordre des suppressions (enfants avant parents). */
-const DELETE_ORDER = ['workout_sets', 'workouts', 'tasks', 'workout_types', 'moments'];
+const DELETE_ORDER = ['tasks', 'moments'];
 
 async function pullRemote() {
   const order = { checks: ['date', 'goal_id'], days: ['date'] };
@@ -946,15 +961,8 @@ function applyRemote(r) {
   for (const c of r.checks) setCheckLocal(c.date, c.goal_id, true, c.valeur);
   state.days = {};
   for (const d of r.days) setDayLocal(d.date, d);
-  for (const name of LIST_TABLES) state[name] = (r[name] || []).map(stripUser).map((x) => normRow(name, x));
+  for (const name of LIST_TABLES) state[name] = (r[name] || []).map(stripUser);
   Object.values(state.outbox).forEach(applyOp);
-}
-
-/** Normalise les types numériques renvoyés par l'API. */
-function normRow(table, x) {
-  if (table === 'workout_sets') return { ...x, reps: x.reps == null ? null : Number(x.reps), kg: x.kg == null ? null : Number(x.kg) };
-  if (table === 'workouts') return { ...x, duree_min: x.duree_min == null ? null : Number(x.duree_min) };
-  return x;
 }
 
 /** Opération → ligne à envoyer (colonnes connues + user_id). */
@@ -965,7 +973,6 @@ function toRow(op, uid) {
   if (op.table === 'checks') row.checked = !!op.row.checked;
   if (op.table === 'days') row.excuse = !!op.row.excuse;
   if (op.table === 'tasks') row.done = !!op.row.done;
-  if (op.table === 'workouts') row.statut ||= 'done';
   return row;
 }
 
@@ -1056,10 +1063,39 @@ function queueSnapshot() {
 }
 
 /**
- * Première connexion d'un compte sur cet appareil :
- *  - compte vide côté serveur → on y envoie les données locales ;
+ * Fusionne les données locales dans celles du serveur SANS créer de doublon :
+ * un moment ou un objectif qui existe déjà côté serveur sous le même nom est
+ * rattaché à celui-ci (ses coches suivent). Seuls les éléments vraiment nouveaux sont envoyés.
+ */
+function mergeLocalIntoRemote(remote) {
+  const idMap = new Map();
+  const re = (id) => idMap.get(id) ?? id;
+  const match = (list, pick) => { const used = new Set(); return (x) => { const r = list.find((y) => !used.has(y.id) && pick(x, y)); if (r) used.add(r.id); return r; }; };
+
+  const findM = match(remote.moments, (x, y) => normName(x.nom) === normName(y.nom));
+  for (const m of state.moments) { const r = findM(m); if (r) idMap.set(m.id, r.id); }
+  const findG = match(remote.goals, (x, y) => normName(x.nom) === normName(y.nom) && re(x.moment_id) === y.moment_id && !x.archived_at === !y.archived_at);
+  for (const g of state.goals) { const r = findG(g); if (r) idMap.set(g.id, r.id); }
+
+  // Éléments nouveaux uniquement (les autres existent déjà côté serveur).
+  state.moments.filter((m) => !idMap.has(m.id)).forEach((m) => queue('moments', 'upsert', m));
+  state.goals.filter((g) => !idMap.has(g.id)).forEach((g) => queue('goals', 'upsert', { ...g, moment_id: re(g.moment_id) }));
+  // Données saisies : rattachées aux éléments conservés.
+  for (const [date, map] of Object.entries(state.checks)) {
+    for (const [gid, v] of Object.entries(map)) queue('checks', 'upsert', { date, goal_id: re(gid), checked: true, valeur: typeof v === 'number' ? v : null });
+  }
+  const remoteDays = new Set((remote.days || []).map((d) => d.date));
+  for (const [date, d] of Object.entries(state.days)) if (!remoteDays.has(date)) queue('days', 'upsert', { date, ...d });
+  state.tasks.forEach((x) => queue('tasks', 'upsert', x));
+}
+
+/**
+ * Première connexion d'un compte sur cet appareil. On charge d'abord les
+ * données du serveur, puis :
+ *  - compte vide → on y envoie les données locales, ou les objectifs par
+ *    défaut s'il n'y en a aucune (seul cas où ils sont créés) ;
  *  - appareil sans données personnelles → on prend celles du serveur ;
- *  - sinon → fusion (envoi puis récupération).
+ *  - sinon → fusion par nom, sans doublon.
  */
 let handlingSession = false;
 async function handleSession() {
@@ -1071,26 +1107,26 @@ async function handleSession() {
   setSyncStatus('busy', 'stFirstSync');
   try {
     if (state.meta.ownerId && state.meta.ownerId !== uid) {
-      state = seedDefaults(emptyState());
+      // Un autre compte était utilisé sur cet appareil : on repart de zéro.
+      state = emptyState();
       state.meta.welcomeDone = true;
     }
     const remote = await pullRemote();
     const remoteEmpty = !remote.moments.length && !remote.goals.length;
+    const localHasData = state.moments.length || state.goals.length;
     state.outbox = {};
-    if (!remoteEmpty && state.meta.pristine) {
-      applyRemote(remote);
-      state.meta.ownerId = uid;
-      state.meta.lastSync = Date.now();
-      saveState();
-      render({ background: true });
-      setSyncStatus('ok', 'stSynced');
-    } else {
+    if (remoteEmpty) {
+      if (!localHasData) seedDefaults(state);
       queueSnapshot();
-      state.meta.ownerId = uid;
-      saveState();
-      handlingSession = false;
-      await syncNow();
+    } else if (localHasData && !state.meta.pristine) {
+      mergeLocalIntoRemote(remote);
     }
+    applyRemote(remote); // serveur + opérations en attente ré-appliquées
+    state.meta.ownerId = uid;
+    saveState();
+    render({ background: true });
+    handlingSession = false;
+    await syncNow();
     toast(t('dataSynced'));
   } catch (e) {
     reportSyncError(e);
@@ -1142,7 +1178,6 @@ const ui = {
   goalSheet: null,
   focusAdd: false,
   addingTaskDay: null,   // jour dont le champ « tâche » est ouvert (vue Semaine)
-  gymExercise: null,     // exercice affiché dans la progression
 };
 
 /**
@@ -1163,7 +1198,6 @@ function render(opts = {}) {
   renderWeek();
   renderCalendar();
   renderStats();
-  renderGym();
   if (ui.goalSheet && $('#dlg-goal').open) renderGoalSheet();
   if (!opts.background && $('#dlg-settings').open) renderSettings();
 }
@@ -1204,8 +1238,6 @@ const ICON = {
   pencil: svg('<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 1.75),
   close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
-  dumbbell: svg('<path d="M14.4 14.4 9.6 9.6"/><path d="M18.66 21.49a2 2 0 1 1-2.83-2.83l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.37-6.36a2 2 0 1 1 2.83 2.83l-1.77 1.77a2 2 0 1 1 2.83 2.83z"/><path d="m21.5 21.5-1.4-1.4M3.9 3.9 2.5 2.5"/><path d="M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z"/>', 1.6),
-  repeat: svg('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>', 1.75),
   pause: svg('<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>', 1.75),
 };
 
@@ -1328,7 +1360,18 @@ function renderToday() {
     html += `<p class="hint">${t('weeklyNotCounted')}</p>`;
   }
 
-  html += renderTrainingBlock(day);
+  if (!state.moments.length && !state.goals.length && !ui.edit) {
+    const canSignIn = syncConfigured() && !session;
+    html += `<section class="card empty-state">
+      <h2>${t('emptyTitle')}</h2>
+      <p class="muted small">${canSignIn ? t('emptyDesc') : t('emptyDescLocal')}</p>
+      <div class="row">
+        ${canSignIn ? `<button class="btn btn-primary" data-action="open-settings">${t('signIn')}</button>` : ''}
+        <button class="btn" data-action="seed-defaults">${t('createDefaults')}</button>
+      </div>
+    </section>`;
+  }
+
   html += renderTasksBlock(day);
 
   // Note du jour
@@ -1355,7 +1398,7 @@ function renderGoalRow(g, day) {
 
   if (ui.edit) {
     const meta = [freq, isNumber(g) ? `${t('target')} ${fmt(g.cible)}${g.unite ? ` ${g.unite}` : ''}` : '',
-      g.module === 'gym' ? t('moduleGym') : '', visible ? '' : t('inactiveDay')].filter(Boolean).join(' · ');
+      visible ? '' : t('inactiveDay')].filter(Boolean).join(' · ');
     return `<li class="goal editing ${visible ? '' : 'inactive'}">
       <input class="input" data-rename-goal="${g.id}" value="${esc(g.nom)}" aria-label="${t('goalName')}" enterkeyhint="done">
       <div class="mini-actions">
@@ -1391,7 +1434,6 @@ function renderGoalRow(g, day) {
       <input class="input value" type="number" inputmode="decimal" min="0" step="any" data-value-goal="${g.id}" value="${valueOf(g, day) || ''}" placeholder="0" aria-label="${t('value')} ${esc(g.nom)}">
       ${g.unite ? `<span>${esc(g.unite)}</span>` : ''}
     </label>` : ''}
-    ${g.module === 'gym' ? `<button class="icon-btn row-action" data-action="gym-day" data-day="${day}" aria-label="${t('openLog')}" title="${t('openLog')}">${ICON.dumbbell}</button>` : ''}
   </li>`;
 }
 
@@ -1451,8 +1493,8 @@ function renderCalendar() {
     ${renderDayDetail(ui.day)}`;
 }
 
-/** Le jour a-t-il des tâches ou une séance planifiée ? */
-const hasPlans = (day) => state.tasks.some((x) => x.date === day) || state.workouts.some((w) => w.date === day && w.statut === 'planned');
+/** Le jour a-t-il des tâches prévues ? */
+const hasPlans = (day) => state.tasks.some((x) => x.date === day);
 
 /** Détail du jour sélectionné dans le calendrier (taux, tâches, séance, note). */
 function renderDayDetail(day) {
@@ -1464,7 +1506,6 @@ function renderDayDetail(day) {
   else if (!st.total) status = t('noGoals');
   else status = `${Math.round((st.score / st.total) * 100)}% · ${t('dayCount', st.full, st.total)}`;
   const tasks = tasksOf(day);
-  const wos = workoutsOn(day);
   return `<div class="card day-detail">
     <div class="day-detail-head">
       <div>
@@ -1473,7 +1514,6 @@ function renderDayDetail(day) {
       </div>
       <button class="btn btn-sm mobile-only" data-action="go-day" data-day="${day}">${t('openDay')}${ICON.right}</button>
     </div>
-    ${wos.length ? `<div class="detail-section">${wos.map(workoutLine).join('')}</div>` : ''}
     ${tasks.length ? `<ul class="tasks compact detail-section">${tasks.map((x) => taskRow(x, true)).join('')}</ul>` : ''}
     <div class="day-detail-note ${info?.note ? '' : 'muted'}">${info?.note ? esc(info.note) : t('noNote')}</div>
   </div>`;
@@ -1617,9 +1657,6 @@ function renderGoalSheet() {
       ${freq === 'weekly' ? `<div class="chips">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button class="chip tnum ${g.fois_semaine === n ? 'on' : ''}" data-action="set-times" data-id="${g.id}" data-value="${n}">${n}×</button>`).join('')}</div>` : ''}
     </div>
 
-    <div class="field"><span class="label">${t('linkModule')}</span>
-      <div class="segmented">${seg('set-module', 'none', g.module || 'none', 'moduleNone')}${seg('set-module', 'gym', g.module || 'none', 'moduleGym')}</div>
-    </div>
 
     <p class="muted small">${t('createdOn', esc(parseDk(tsToDk(g.created_at)).toLocaleDateString(t('locale'))))}</p>
     <div class="row-end">
@@ -1717,6 +1754,10 @@ function renderSettings() {
       <h2>${welcome ? t('welcome') : t('settings')}</h2>
       <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
     </div>
+    <h3 class="section-title">${t('theme')}</h3>
+    <div class="segmented" role="group" aria-label="${t('theme')}">
+      ${['light', 'dark', 'system'].map((v) => `<button data-action="theme" data-value="${v}" class="${THEME === v ? 'on' : ''}">${t('theme' + capitalize(v))}</button>`).join('')}
+    </div>
     <h3 class="section-title">${t('language')}</h3>
     <div class="segmented" role="group" aria-label="${t('language')}">
       <button data-action="lang" data-lang="en" class="${LANG === 'en' ? 'on' : ''}">English</button>
@@ -1724,7 +1765,7 @@ function renderSettings() {
     </div>
     <h3 class="section-title">${t('accountSync')}</h3>
     ${account}
-    ${welcome ? `<button class="btn btn-ghost full" data-action="close-dialog">${t('continueWithout')}</button>` : `
+    ${welcome ? `<button class="btn btn-ghost full" data-action="continue-local">${t('continueWithout')}</button>` : `
     <h3 class="section-title">${t('backup')}</h3>
     <p class="muted small">${t('backupDesc')}</p>
     <button class="btn" data-action="export">${t('export')}</button>
@@ -1767,7 +1808,7 @@ async function verifyCode(input) {
 }
 
 /* =====================================================================
-   8b. PLANIFICATION : tâches ponctuelles et vue Semaine
+   8b. PLANIFICATION (tâches ponctuelles) et BILAN DE LA SEMAINE
    Les tâches ont leur propre statut (fait / pas fait) et ne comptent
    jamais dans le taux de réalisation des objectifs.
    ===================================================================== */
@@ -1831,52 +1872,133 @@ function isoWeek(day) {
   return 1 + Math.round(((d - w1) / 86400000 - 3 + ((w1.getDay() + 6) % 7)) / 7);
 }
 
-/* ---------- Vue Semaine ---------- */
+/* ---------- Vue Semaine : bilan hebdomadaire ---------- */
+
+/** Niveau de couleur (mêmes paliers que le calendrier) pour un taux 0–1. */
+function rateLevel(r) {
+  if (r == null) return 'none';
+  if (r <= EPS) return 'l0';
+  if (r < 0.25) return 'l1';
+  if (r < 0.5) return 'l2';
+  if (r < 0.75) return 'l3';
+  if (r < 1 - EPS) return 'l4';
+  return 'l5';
+}
+
+/**
+ * Statistiques d'une semaine (lundi → dimanche), jours écoulés seulement,
+ * jours excusés exclus. Mêmes règles que les stats du mois :
+ *  - objectifs quotidiens / jours précis : 1 possibilité par jour prévu ;
+ *  - objectifs « X fois par semaine » : cible = X × jours éligibles / 7.
+ */
+function weekStats(start, until = todayKey()) {
+  const today = until; // jours après « until » traités comme à venir
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  let score = 0, possible = 0, active = 0, excused = 0, perfect = 0;
+  const perDay = days.map((day) => {
+    if (day > today) return { day, future: true };
+    const st = dayStats(day);
+    const exists = state.goals.some((g) => goalExists(g, day));
+    if (st.excused) { if (exists) excused++; return { day, excused: true }; }
+    if (exists) active++;
+    if (st.total) {
+      score += st.score; possible += st.total;
+      if (st.score >= st.total - EPS) perfect++;
+    }
+    return { day, rate: st.total ? st.score / st.total : null, ...st };
+  });
+
+  // Objectifs présents au moins un jour de la semaine (archivés compris s'ils ont compté).
+  const goals = state.goals.filter((g) => days.some((d) => goalExists(g, d)))
+    .sort((a, b) => (a.archived_at ? 1 : 0) - (b.archived_at ? 1 : 0)
+      || (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
+  const perGoal = goals.map((g) => {
+    let gs = 0, gp = 0, eligible = 0, doneCount = 0, total = 0, plannedDays = 0;
+    const cells = days.map((day) => {
+      const exists = goalExists(g, day);
+      const scheduled = exists && (isWeekly(g) || scheduledWeekday(g, day));
+      if (scheduled && !isExcused(day)) plannedDays++;
+      if (!scheduled) return 'off';
+      if (isExcused(day)) return 'excused';
+      if (day > today) return 'future';
+      const f = fracOf(g, day);
+      if (isNumber(g)) total += valueOf(g, day);
+      if (isWeekly(g)) { eligible++; doneCount += f; return f >= 1 - EPS ? 'done' : f > EPS ? 'partial' : 'open'; }
+      gs += f; gp++;
+      return f >= 1 - EPS ? 'done' : f > EPS ? 'partial' : 'missed';
+    });
+    if (isWeekly(g)) {
+      const target = g.fois_semaine * (eligible / 7);
+      gs = Math.min(doneCount, target); gp = target;
+      score += gs; possible += target;
+    }
+    // Cible chiffrée de la semaine : cible × jours prévus (ou × X pour un hebdomadaire).
+    const weekTarget = isNumber(g) ? g.cible * (isWeekly(g) ? g.fois_semaine : plannedDays) : null;
+    return { g, cells, rate: gp > EPS ? gs / gp : null, doneCount, total, weekTarget };
+  });
+
+  return { days: perDay, score, possible, rate: possible > EPS ? score / possible : null, active, excused, perfect, perGoal };
+}
+
+/** Durée lisible : « 4 h 30 » pour des minutes, sinon valeur + unité. */
+const fmtWeekAmount = (v, unit) => fmtAmount(v, unit);
+
+/** Mini graphique (SVG fait main) : taux des 8 dernières semaines, couleurs du calendrier. */
+function trendChart(weeks) {
+  const W = 320, H = 124, L = 36, R = 6, T = 10, B = 20;
+  const slot = (W - L - R) / weeks.length;
+  const bw = Math.min(22, slot * 0.58);
+  const sy = (v) => T + (H - T - B) * (1 - v);
+  let g = [0, 0.5, 1].map((v) => `<line class="tr-grid" x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/><text class="tr-label" x="${L - 6}" y="${sy(v) + 3}" text-anchor="end">${v * 100}%</text>`).join('');
+  weeks.forEach((w, i) => {
+    const x = L + slot * i + (slot - bw) / 2;
+    if (w.rate != null) {
+      const y = sy(w.rate);
+      g += `<rect class="tr-bar lvl-${rateLevel(w.rate)} ${w.current ? 'current' : ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, sy(0) - y).toFixed(1)}" rx="2"><title>${esc(w.title)} · ${Math.round(w.rate * 100)}%</title></rect>`;
+    } else {
+      g += `<rect class="tr-bar empty" x="${x.toFixed(1)}" y="${sy(0) - 1.5}" width="${bw.toFixed(1)}" height="1.5"/>`;
+    }
+    g += `<text class="tr-label ${w.current ? 'strong' : ''}" x="${(x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle">${esc(w.label)}</text>`;
+  });
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('trend8')}">${g}</svg>`;
+}
+
+/** Section « À venir » : tâches des jours restants de la semaine, ajout rapide. */
+function renderUpcoming(start, onlyFuture) {
+  const today = todayKey();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => !onlyFuture || d >= today);
+  if (!days.length) return '';
+  const rows = days.map((day) => {
+    const tasks = tasksOf(day);
+    const dow = capitalize(parseDk(day).toLocaleDateString(t('locale'), { weekday: 'short', day: 'numeric' }));
+    return `<div class="up-day ${day === today ? 'today' : ''}">
+      <button class="up-date" data-action="go-day" data-day="${day}">${esc(dow)}</button>
+      <div class="up-body">
+        ${tasks.length ? `<ul class="tasks compact">${tasks.map((x) => taskRow(x)).join('')}</ul>` : ''}
+        ${ui.addingTaskDay === day
+          ? `<form class="up-form" data-form="add-task" data-day="${day}">
+              <input class="input" name="titre" placeholder="${t('taskPlaceholder')}" maxlength="120" autocomplete="off" enterkeyhint="done">
+              <input class="input time" name="heure" type="time" aria-label="${t('time')}">
+              <button class="btn btn-sm">${t('addTask')}</button>
+            </form>`
+          : `<button class="add-btn sm" data-action="wk-add-task" data-day="${day}">${ICON.plus}${t('addTaskShort')}</button>`}
+      </div>
+    </div>`;
+  }).join('');
+  return `<h3 class="section-title">${onlyFuture ? t('upcomingWeek') : t('weekPlanning')}</h3>
+    <div class="card list upcoming">${rows}</div>`;
+}
+
 function renderWeek() {
   const start = weekStart(ui.day);
   const end = addDays(start, 6);
   const today = todayKey();
+  const curStart = weekStart(today);
   const fmtShort = (s) => parseDk(s).toLocaleDateString(t('locale'), { day: 'numeric', month: 'short' });
-  const isCurrent = start === weekStart(today);
+  const isCurrent = start === curStart;
+  const futureWeek = start > today;
 
-  const cols = [];
-  for (let i = 0; i < 7; i++) {
-    const day = addDays(start, i);
-    const future = day > today;
-    const st = dayStats(day);
-    const rate = st.excused ? t('excused') : future ? (st.total ? t('plannedDay') : '') : st.total ? `${Math.round((st.score / st.total) * 100)}%` : '';
-    const goals = state.goals.filter((g) => !g.archived_at && goalVisibleOn(g, day))
-      .sort((a, b) => (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
-    const goalRows = goals.map((g) => {
-      const done = fracOf(g, day) >= 1 - EPS;
-      const extra = isNumber(g) && !future ? ` <span class="faint tnum">${fmt(valueOf(g, day))}/${fmt(g.cible)}</span>` : '';
-      return `<li class="wk-goal ${done ? 'done' : ''}">
-        <button data-action="toggle-day" data-id="${g.id}" data-day="${day}" ${future ? 'disabled' : ''} role="checkbox" aria-checked="${done}">
-          <span class="box">${ICON.check}</span><span class="wk-name">${esc(g.nom)}${extra}</span>
-        </button></li>`;
-    }).join('');
-    const tasks = tasksOf(day);
-    const note = dayInfo(day)?.note;
-    cols.push(`<div class="wk-day ${day === today ? 'today' : ''} ${future ? 'future' : ''} ${st.excused ? 'excused' : ''}">
-      <button class="wk-head" data-action="go-day" data-day="${day}">
-        <span class="wk-dow">${t('dayShort')[i]}</span>
-        <span class="wk-date tnum">${parseDk(day).getDate()}</span>
-        <span class="wk-rate tnum">${rate}</span>
-      </button>
-      ${workoutsOn(day).map(workoutLine).join('')}
-      ${tasks.length ? `<ul class="tasks compact">${tasks.map((x) => taskRow(x, true)).join('')}</ul>` : ''}
-      ${ui.addingTaskDay === day
-        ? `<form class="wk-task-form" data-form="add-task" data-day="${day}">
-            <input class="input" name="titre" placeholder="${t('taskPlaceholder')}" maxlength="120" autocomplete="off" enterkeyhint="done">
-            <div class="wk-task-row"><input class="input time" name="heure" type="time" aria-label="${t('time')}"><button class="btn btn-sm">${t('addTask')}</button></div>
-          </form>`
-        : `<button class="add-btn sm" data-action="wk-add-task" data-day="${day}">${ICON.plus}${t('addTaskShort')}</button>`}
-      ${goalRows ? `<ul class="wk-goals">${goalRows}</ul>` : ''}
-      ${note ? `<div class="wk-note">${esc(note)}</div>` : ''}
-    </div>`);
-  }
-
-  $('#view-week').innerHTML = `
+  const head = `
     <div class="view-head">
       <button class="icon-btn" data-action="prev-week" aria-label="‹">${ICON.left}</button>
       <div class="view-title">
@@ -1884,568 +2006,110 @@ function renderWeek() {
         <h2>${fmtShort(start)} – ${fmtShort(end)}</h2>
       </div>
       <button class="icon-btn" data-action="next-week" aria-label="›">${ICON.right}</button>
-    </div>
-    <div class="wk-grid">${cols.join('')}</div>`;
+    </div>`;
 
-  if (ui.addingTaskDay) $('.wk-task-form input')?.focus();
-}
-
-/* =====================================================================
-   8c. MODULE SALLE DE SPORT
-   Séance = date, type, durée, note ; séries = répétitions × charge (kg)
-   pour un exercice de la bibliothèque. Enregistrer une séance réalisée
-   coche l'objectif relié au module (« Salle de sport »).
-   ===================================================================== */
-const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'other'];
-const groupName = (g) => t('groups')[g] || g;
-const findExercise = (id) => state.exercises.find((e) => e.id === id);
-const liveExercises = () => state.exercises.filter((e) => !e.archived_at)
-  .sort((a, b) => GROUPS.indexOf(a.groupe) - GROUPS.indexOf(b.groupe) || a.nom.localeCompare(b.nom));
-const sortedTypes = () => [...state.workout_types].sort(byOrder);
-const typeName = (id) => state.workout_types.find((x) => x.id === id)?.nom || t('noType');
-const gymGoals = () => state.goals.filter((g) => g.module === 'gym' && !g.archived_at);
-const setsOf = (wid) => state.workout_sets.filter((s) => s.workout_id === wid).sort((a, b) => a.ex_ordre - b.ex_ordre || a.set_ordre - b.set_ordre);
-const workoutsOn = (day) => state.workouts.filter((w) => w.date === day).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
-const doneWorkouts = () => state.workouts.filter((w) => w.statut === 'done' && w.date <= todayKey())
-  .sort((a, b) => a.date.localeCompare(b.date) || (a.created_at || '').localeCompare(b.created_at || ''));
-const setVolume = (s) => (Number(s.reps) || 0) * (Number(s.kg) || 0);
-const workoutVolume = (wid) => setsOf(wid).reduce((sum, s) => sum + setVolume(s), 0);
-/** 1RM estimé (formule d'Epley). */
-const e1rm = (kg, reps) => (!kg || !reps ? 0 : reps <= 1 ? kg : kg * (1 + reps / 30));
-
-/** Regroupe les séries d'une séance par exercice, dans l'ordre. */
-function itemsOf(wid) {
-  const items = [];
-  for (const s of setsOf(wid)) {
-    let it = items[items.length - 1];
-    if (!it || it.exercise_id !== s.exercise_id || it.ex_ordre !== s.ex_ordre) {
-      it = { exercise_id: s.exercise_id, ex_ordre: s.ex_ordre, sets: [] };
-      items.push(it);
-    }
-    it.sets.push({ id: s.id, reps: s.reps, kg: s.kg });
+  // Semaine future : seulement la planification.
+  if (futureWeek) {
+    $('#view-week').innerHTML = `${head}<div class="wk-report single"><div class="wk-b">${renderUpcoming(start, false)}</div></div>`;
+    focusTaskForm();
+    return;
   }
-  return items;
-}
 
-/** Dernière séance réalisée d'un type donné (avant ou le jour donné). */
-function lastWorkoutOfType(typeId, beforeDay, excludeId) {
-  const list = doneWorkouts().filter((w) => w.id !== excludeId && w.type_id === typeId && w.date <= beforeDay && setsOf(w.id).length);
-  return list[list.length - 1] || null;
-}
+  const ws = weekStats(start);
+  // Semaine en cours : comparaison avec les MÊMES jours de la semaine précédente.
+  const partial = start === curStart;
+  const prev = partial ? weekStats(addDays(start, -7), addDays(today, -7)) : weekStats(addDays(start, -7));
+  const s = streaks();
 
-/** Résumé d'une séance sur une ligne (vue jour, semaine, calendrier). */
-function workoutLine(w) {
-  const planned = w.statut === 'planned';
-  const items = itemsOf(w.id);
-  const bits = [typeName(w.type_id)];
-  if (!planned) {
-    if (w.duree_min) bits.push(`${w.duree_min} min`);
-    if (items.length) bits.push(t('exN', items.length));
-    const v = workoutVolume(w.id);
-    if (v) bits.push(`${fmt(v, 0)} kg`);
+  // En-tête : taux + comparaison + chiffres clés
+  let delta = `<span class="muted">${t('noPrevWeek')}</span>`;
+  if (ws.rate != null && prev.rate != null) {
+    const dlt = Math.round((ws.rate - prev.rate) * 100);
+    const sign = dlt > 0 ? '+' : dlt < 0 ? '−' : '±';
+    delta = `<span class="delta ${dlt > 0 ? 'up' : dlt < 0 ? 'down' : ''}">${t(partial ? 'vsPrevWeekPartial' : 'vsPrevWeek', `${sign}${Math.abs(dlt)}`)}</span>`;
   }
-  return `<button class="wo-line ${planned ? 'planned' : ''}" data-action="gym-open" data-id="${w.id}">
-    ${ICON.dumbbell}<span>${planned ? `<span class="faint">${t('plannedSession')} · </span>` : ''}${esc(bits.join(' · '))}</span>
-    ${planned && w.date <= todayKey() ? `<span class="wo-start">${t('startSession')}</span>` : ''}
-  </button>`;
-}
-
-/** Bloc « Entraînement » de la vue Jour. */
-function renderTrainingBlock(day) {
-  const wos = workoutsOn(day);
-  if (!gymGoals().length && !wos.length) return '';
-  const future = day > todayKey();
-  return `<section class="block">
-    <div class="block-head"><span class="label">${t('training')}</span>
-      <button class="btn btn-sm" data-action="gym-new" data-day="${day}">${ICON.plus}${future ? t('planSession') : t('logSession')}</button>
-    </div>
-    ${wos.map(workoutLine).join('')}
-  </section>`;
-}
-
-/** Relie automatiquement (une fois) l'objectif « Salle de sport » au journal. */
-function autoLinkGym() {
-  if (state.meta.gymLinked) return;
-  state.meta.gymLinked = true;
-  if (state.goals.some((g) => g.module === 'gym')) return;
-  const g = state.goals.find((x) => !x.archived_at && /(salle de sport|gym|musculation|workout|fitness|sport)/i.test(x.nom));
-  if (g) { g.module = 'gym'; queue('goals', 'upsert', g); }
-  saveState();
-}
-
-/** Ajoute la bibliothèque et les types par défaut (dans la langue courante). */
-function loadDefaultLibrary() {
-  const typeNames = new Set(state.workout_types.map((x) => x.nom.toLowerCase()));
-  t('defaultTypes').forEach((nom, i) => {
-    if (typeNames.has(nom.toLowerCase())) return;
-    const x = { id: uuid(), nom, ordre: state.workout_types.length + i };
-    state.workout_types.push(x); queue('workout_types', 'upsert', x);
-  });
-  const exNames = new Set(liveExercises().map((x) => x.nom.toLowerCase()));
-  for (const [nom, groupe] of t('defaultExercises')) {
-    if (exNames.has(nom.toLowerCase())) continue;
-    const x = { id: uuid(), nom, groupe, archived_at: null };
-    state.exercises.push(x); queue('exercises', 'upsert', x);
-  }
-  commit();
-}
-
-/* ---------- Éditeur de séance (brouillon non enregistré tant qu'on ne valide pas) ---------- */
-let draft = null;
-
-/** Ouvre une séance existante, ou en crée une nouvelle pour un jour. */
-function openWorkout({ id, day, typeId } = {}) {
-  const today = todayKey();
-  if (id) {
-    const w = state.workouts.find((x) => x.id === id);
-    if (!w) return;
-    draft = {
-      id: w.id, date: w.date, type_id: w.type_id, duree_min: w.duree_min, note: w.note || '',
-      created_at: w.created_at, exists: true, wasPlanned: w.statut === 'planned',
-      items: itemsOf(w.id).map((it) => ({ exercise_id: it.exercise_id, sets: it.sets.map((s) => ({ ...s })) })),
-    };
-    // Séance planifiée arrivée à échéance : pré-remplie avec la dernière séance du même type.
-    if (draft.wasPlanned && draft.date <= today && !draft.items.length) fillFromLast(false);
-  } else {
-    const date = day || today;
-    const last = doneWorkouts().pop();
-    draft = {
-      id: uuid(), date, type_id: typeId || last?.type_id || sortedTypes()[0]?.id || null,
-      duree_min: null, note: '', created_at: new Date().toISOString(), exists: false, items: [],
-    };
-  }
-  renderWorkoutEditor();
-  if (!$('#dlg-workout').open) $('#dlg-workout').showModal();
-}
-
-/** Copie exercices et séries de la dernière séance du même type. */
-function fillFromLast(notify = true) {
-  const w = lastWorkoutOfType(draft.type_id, draft.date, draft.id);
-  if (!w) { if (notify) toast(t('noPrevious')); return false; }
-  draft.items = itemsOf(w.id).map((it) => ({ exercise_id: it.exercise_id, sets: it.sets.map((s) => ({ id: uuid(), reps: s.reps, kg: s.kg })) }));
-  if (!draft.duree_min) draft.duree_min = w.duree_min;
-  return true;
-}
-
-function renderWorkoutEditor() {
-  if (!draft) return;
-  const future = draft.date > todayKey();
-  const types = sortedTypes();
-  const exOptions = GROUPS.map((gr) => {
-    const list = liveExercises().filter((e) => e.groupe === gr);
-    return list.length ? `<optgroup label="${esc(groupName(gr))}">${list.map((e) => `<option value="${e.id}">${esc(e.nom)}</option>`).join('')}</optgroup>` : '';
-  }).join('');
-  const hasLast = !!lastWorkoutOfType(draft.type_id, draft.date, draft.id);
-
-  const blocks = draft.items.map((it, i) => {
-    const ex = findExercise(it.exercise_id);
-    const rows = it.sets.map((s, j) => `<div class="set-row">
-        <span class="set-n tnum">${j + 1}</span>
-        <input class="input tnum" type="number" inputmode="numeric" min="0" step="1" data-set="${i}:${j}:reps" value="${s.reps ?? ''}" placeholder="0" aria-label="${t('reps')}">
-        <span class="faint">×</span>
-        <input class="input tnum" type="number" inputmode="decimal" min="0" step="any" data-set="${i}:${j}:kg" value="${s.kg ?? ''}" placeholder="0" aria-label="${t('kg')}">
-        <span class="faint">${t('kg')}</span>
-        <button type="button" class="icon-btn sm" data-action="wo-del-set" data-i="${i}" data-j="${j}" aria-label="${t('removeSet')}">${ICON.close}</button>
-      </div>`).join('');
-    return `<div class="ex-block">
-      <div class="ex-head">
-        <div><div class="ex-name">${esc(ex?.nom || '—')}</div><div class="faint small">${esc(groupName(ex?.groupe || 'other'))}</div></div>
-        <div class="mini-actions">
-          <button type="button" class="icon-btn sm" data-action="wo-move-ex" data-i="${i}" data-dir="-1" aria-label="${t('moveUp')}">${ICON.up}</button>
-          <button type="button" class="icon-btn sm" data-action="wo-move-ex" data-i="${i}" data-dir="1" aria-label="${t('moveDown')}">${ICON.down}</button>
-          <button type="button" class="icon-btn sm danger" data-action="wo-del-ex" data-i="${i}" aria-label="${t('removeExercise')}">${ICON.trash}</button>
-        </div>
+  const summary = `<div class="card">
+    ${ws.rate == null ? `<div class="metric-empty muted">${t('noData')}</div>` : `
+    <div class="metric">
+      <div class="metric-text">
+        <div class="label">${t('weekRateLabel', isoWeek(start))}</div>
+        <div class="metric-val tnum">${Math.round(ws.rate * 100)}<small>%</small></div>
+        <div class="small">${delta}</div>
       </div>
-      <div class="set-labels"><span>${t('set')}</span><span>${t('reps')}</span><span></span><span>${t('kg')}</span></div>
-      ${rows}
-      <button type="button" class="add-btn sm" data-action="wo-add-set" data-i="${i}">${ICON.plus}${t('addSet')}</button>
-    </div>`;
-  }).join('');
-
-  $('#workout-body').innerHTML = `
-    <div class="sheet-head">
-      <h2>${future ? t('sessionPlannedTitle') : t('session')}</h2>
-      <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
+      ${ring(ws.rate * 100, 96, 6)}
+    </div>`}
+    <div class="kpis four">
+      <div><div class="label">${t('perfectDays')}</div><div class="kpi tnum">${ws.perfect}</div></div>
+      <div><div class="label">${t('activeDays')}</div><div class="kpi tnum">${ws.active}</div></div>
+      <div><div class="label">${t('excusedDays')}</div><div class="kpi tnum">${ws.excused}</div></div>
+      <div><div class="label">${t('currentStreak')}</div><div class="kpi tnum">${t('days', s.current)}</div></div>
     </div>
-    <div class="field-row three">
-      <label><span class="label">${t('date')}</span><input class="input tnum" type="date" data-wd="date" value="${draft.date}"></label>
-      <label><span class="label">${t('sessionType')}</span>
-        <select class="input" data-wd="type_id">
-          <option value="">${t('noType')}</option>
-          ${types.map((x) => `<option value="${x.id}" ${x.id === draft.type_id ? 'selected' : ''}>${esc(x.nom)}</option>`).join('')}
-        </select></label>
-      <label><span class="label">${t('duration')}</span><input class="input tnum" type="number" inputmode="numeric" min="0" data-wd="duree_min" value="${draft.duree_min ?? ''}" placeholder="60"></label>
-    </div>
-    <button type="button" class="btn btn-sm full repeat" data-action="wo-repeat" ${hasLast ? '' : 'disabled'}>${ICON.repeat}${t('repeatLast', typeName(draft.type_id))}</button>
-    <div class="ex-list">${blocks}</div>
-    ${liveExercises().length
-      ? `<select class="input add-ex" data-add-exercise aria-label="${t('chooseExercise')}"><option value="">${t('chooseExercise')}</option>${exOptions}</select>`
-      : `<button type="button" class="btn full" data-action="gym-defaults">${t('loadDefaults')}</button>`}
-    <textarea class="input note" data-wd="note" rows="2" maxlength="280" placeholder="${t('notePlaceholderSession')}">${esc(draft.note)}</textarea>
-    <div class="row-end">
-      ${draft.exists ? `<button type="button" class="btn btn-danger" data-action="wo-delete">${ICON.trash}${t('deleteSession')}</button><span class="spacer"></span>` : ''}
-      <button type="button" class="btn" data-action="close-dialog">${t('cancel')}</button>
-      <button type="button" class="btn btn-primary" data-action="wo-save">${t('save')}</button>
-    </div>`;
-}
+  </div>`;
 
-/** Coche (ou décoche) les objectifs reliés au journal pour une date. */
-function syncGymGoals(day) {
-  const hasDone = state.workouts.some((w) => w.date === day && w.statut === 'done');
-  if (day > todayKey()) return;
-  for (const g of gymGoals()) {
-    if (!goalExists(g, day)) continue;
-    if (hasDone) {
-      if (fracOf(g, day) >= 1 - EPS) continue;
-      if (isNumber(g)) {
-        const w = workoutsOn(day).find((x) => x.statut === 'done' && x.duree_min);
-        const useDuration = w && /^min/i.test(g.unite || '');
-        setCheckLocal(day, g.id, false, useDuration ? Math.max(valueOf(g, day), w.duree_min) : g.cible);
-      } else setCheckLocal(day, g.id, true);
-    } else {
-      if (entryOf(day, g.id) == null) continue;
-      setCheckLocal(day, g.id, false, 0);
-    }
-    queueCheck(day, g);
-  }
-}
-
-/** Enregistre le brouillon : séance + remplacement de ses séries. */
-function saveWorkout() {
-  const d = draft;
-  if (!d || !d.date) return;
-  const statut = d.date > todayKey() ? 'planned' : 'done';
-  const old = state.workouts.find((w) => w.id === d.id);
-  const oldDate = old?.date;
-  const w = { id: d.id, date: d.date, type_id: d.type_id || null, duree_min: d.duree_min ? Number(d.duree_min) : null, note: d.note.trim() || null, statut, created_at: d.created_at };
-  if (old) Object.assign(old, w); else state.workouts.push(w);
-  queue('workouts', 'upsert', w);
-
-  // Nouvelles séries (on ignore les séries vides).
-  const fresh = [];
-  d.items.forEach((it, i) => {
-    let j = 0;
-    for (const s of it.sets) {
-      const reps = s.reps === '' || s.reps == null ? null : Number(s.reps);
-      const kg = s.kg === '' || s.kg == null ? null : Number(s.kg);
-      if (!reps && !kg) continue;
-      fresh.push({ id: s.id || uuid(), workout_id: d.id, exercise_id: it.exercise_id, ex_ordre: i, set_ordre: j++, reps, kg });
-    }
-  });
-  const keep = new Set(fresh.map((s) => s.id));
-  for (const s of setsOf(d.id)) if (!keep.has(s.id)) queue('workout_sets', 'delete', { id: s.id });
-  state.workout_sets = state.workout_sets.filter((s) => s.workout_id !== d.id).concat(fresh);
-  fresh.forEach((s) => queue('workout_sets', 'upsert', s));
-
-  syncGymGoals(d.date);
-  if (oldDate && oldDate !== d.date) syncGymGoals(oldDate);
-  draft = null;
-  $('#dlg-workout').close();
-  toast(statut === 'done' ? t('sessionSaved') : t('sessionPlanned'));
-  commit();
-}
-
-async function deleteWorkout() {
-  const d = draft;
-  if (!d) return;
-  $('#dlg-workout').close();
-  if (!(await ask(t('confirmDeleteSession')))) { draft = d; renderWorkoutEditor(); $('#dlg-workout').showModal(); return; }
-  for (const s of setsOf(d.id)) queue('workout_sets', 'delete', { id: s.id });
-  state.workout_sets = state.workout_sets.filter((s) => s.workout_id !== d.id);
-  const old = state.workouts.find((w) => w.id === d.id);
-  state.workouts = state.workouts.filter((w) => w.id !== d.id);
-  queue('workouts', 'delete', { id: d.id });
-  if (old) syncGymGoals(old.date);
-  draft = null;
-  commit();
-}
-
-/** Bouton « séance du jour » : ouvre la séance existante, ou en crée une. */
-function openGymDay(day) {
-  const list = workoutsOn(day);
-  const w = list.find((x) => x.statut === 'done') || list[0];
-  if (w) openWorkout({ id: w.id }); else openWorkout({ day });
-}
-
-/* ---------- Bibliothèque & types ---------- */
-function addExercise(nom, groupe) {
-  nom = nom.trim();
-  if (!nom) return;
-  const x = { id: uuid(), nom, groupe: GROUPS.includes(groupe) ? groupe : 'other', archived_at: null };
-  state.exercises.push(x);
-  queue('exercises', 'upsert', x);
-  commit();
-}
-
-function updateExercise(id, patch) {
-  const x = findExercise(id);
-  if (!x) return;
-  Object.assign(x, patch);
-  queue('exercises', 'upsert', x);
-  commit();
-}
-
-async function deleteExercise(id) {
-  const x = findExercise(id);
-  if (!x || !(await ask(t('confirmDeleteExercise', x.nom)))) return;
-  updateExercise(id, { archived_at: new Date().toISOString() });
-}
-
-function addType(nom) {
-  nom = nom.trim();
-  if (!nom) return;
-  const list = sortedTypes();
-  const x = { id: uuid(), nom, ordre: list.length ? list[list.length - 1].ordre + 1 : 0 };
-  state.workout_types.push(x);
-  queue('workout_types', 'upsert', x);
-  commit();
-}
-
-function renameType(id, nom) {
-  const x = state.workout_types.find((k) => k.id === id);
-  nom = nom.trim();
-  if (!x || !nom || x.nom === nom) { render(); return; }
-  x.nom = nom;
-  queue('workout_types', 'upsert', x);
-  commit();
-}
-
-async function deleteType(id) {
-  const x = state.workout_types.find((k) => k.id === id);
-  if (!x || !(await ask(t('confirmDeleteType', x.nom)))) return;
-  state.workout_types = state.workout_types.filter((k) => k.id !== id);
-  state.workouts.forEach((w) => { if (w.type_id === id) w.type_id = null; });
-  queue('workout_types', 'delete', { id });
-  commit();
-}
-
-/* ---------- Graphiques SVG faits main ---------- */
-const CH = { w: 420, h: 160, l: 40, r: 10, t: 10, b: 22 };
-
-/** Graduations « rondes » pour un axe de 0 (ou min) à max. */
-function niceTicks(min, max, n = 3) {
-  if (max <= min) max = min + 1;
-  const raw = (max - min) / n;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw);
-  const lo = Math.floor(min / step) * step;
-  const ticks = [];
-  for (let v = lo; v <= max + step * 0.001; v += step) ticks.push(+v.toFixed(6));
-  if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step);
-  return ticks;
-}
-
-/** Axes + grille horizontale ; renvoie les fonctions d'échelle. */
-function chartFrame(yTicks, xLabels) {
-  const { w, h, l, r, t: top, b } = CH;
-  const y0 = yTicks[0], y1 = yTicks[yTicks.length - 1];
-  const sy = (v) => top + (h - top - b) * (1 - (v - y0) / (y1 - y0 || 1));
-  let g = yTicks.map((v) => `<line class="ch-grid" x1="${l}" x2="${w - r}" y1="${sy(v)}" y2="${sy(v)}"/>
-    <text class="ch-label" x="${l - 6}" y="${sy(v) + 3}" text-anchor="end">${fmt(v, 0)}</text>`).join('');
-  g += xLabels.map(([x, txt, anchor = 'middle']) => `<text class="ch-label" x="${x}" y="${h - 5}" text-anchor="${anchor}">${esc(txt)}</text>`).join('');
-  return { sy, g };
-}
-
-/** Courbe dans le temps (points datés) ; le record est entouré. */
-function lineChart(points, { highlightMax = true } = {}) {
-  if (points.length < 2) return `<p class="muted small chart-empty">${t('noChartData')}</p>`;
-  const { w, l, r } = CH;
-  const xs = points.map((p) => parseDk(p.date).getTime());
-  const x0 = Math.min(...xs), x1 = Math.max(...xs);
-  const sx = (x) => l + (w - l - r) * ((x - x0) / (x1 - x0 || 1));
-  const vals = points.map((p) => p.v);
-  const lo = Math.min(...vals), hi = Math.max(...vals);
-  const ticks = niceTicks(Math.max(0, lo - (hi - lo) * 0.15), hi);
-  const short = (d) => parseDk(d).toLocaleDateString(t('locale'), { day: 'numeric', month: 'short' });
-  const { sy, g } = chartFrame(ticks, [[l, short(points[0].date), 'start'], [w - r, short(points[points.length - 1].date), 'end']]);
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${sx(xs[i]).toFixed(1)},${sy(p.v).toFixed(1)}`).join('');
-  const maxI = vals.lastIndexOf(hi);
-  const dots = points.map((p, i) => `<circle class="ch-dot" cx="${sx(xs[i])}" cy="${sy(p.v)}" r="2.2"><title>${short(p.date)} · ${fmt(p.v)}</title></circle>`).join('');
-  const pr = highlightMax ? `<circle class="ch-pr" cx="${sx(xs[maxI])}" cy="${sy(hi)}" r="5"/>` : '';
-  return `<svg class="chart" viewBox="0 0 ${CH.w} ${CH.h}" role="img">${g}<path class="ch-line" d="${path}"/>${dots}${pr}</svg>`;
-}
-
-/** Barres datées (volume par séance) ou par catégorie (séances / semaine). */
-function barChart(bars, { target = null } = {}) {
-  if (!bars.length || bars.every((b) => !b.v)) return `<p class="muted small chart-empty">${t('noChartData')}</p>`;
-  const { w, l, r } = CH;
-  const hi = Math.max(...bars.map((b) => b.v), target || 0);
-  const ticks = niceTicks(0, hi);
-  const slot = (w - l - r) / bars.length;
-  const bw = Math.max(2, Math.min(18, slot * 0.6));
-  const labels = bars.map((b, i) => (b.label ? [l + slot * (i + 0.5), b.label] : null)).filter(Boolean);
-  const { sy, g } = chartFrame(ticks, labels);
-  const rects = bars.map((b, i) => {
-    const x = l + slot * (i + 0.5) - bw / 2;
-    const y = sy(b.v);
-    return `<rect class="ch-bar ${b.muted ? 'muted' : ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, sy(0) - y).toFixed(1)}"><title>${esc(b.title || '')} · ${fmt(b.v)}</title></rect>`;
-  }).join('');
-  const tl = target ? `<line class="ch-target" x1="${l}" x2="${w - r}" y1="${sy(target)}" y2="${sy(target)}"/>` : '';
-  return `<svg class="chart" viewBox="0 0 ${CH.w} ${CH.h}" role="img">${g}${rects}${tl}</svg>`;
-}
-
-/** Données par exercice : par séance, charge max et volume ; records. */
-function exerciseHistory(exId) {
-  const rows = [];
-  let best = { kg: 0, reps: 0, date: null }, best1 = { v: 0, date: null };
-  for (const w of doneWorkouts()) {
-    const sets = setsOf(w.id).filter((s) => s.exercise_id === exId);
-    if (!sets.length) continue;
-    const maxKg = Math.max(...sets.map((s) => Number(s.kg) || 0));
-    const vol = sets.reduce((a, s) => a + setVolume(s), 0);
-    rows.push({ date: w.date, maxKg, vol });
-    for (const s of sets) {
-      const kg = Number(s.kg) || 0;
-      if (kg > best.kg || (kg === best.kg && (s.reps || 0) > best.reps)) best = { kg, reps: s.reps || 0, date: w.date };
-      const e = e1rm(kg, Number(s.reps) || 0);
-      if (e > best1.v) best1 = { v: e, date: w.date };
-    }
-  }
-  return { rows, best, best1 };
-}
-
-/** « 80 kg × 8 », ou « 14 rép. » pour un exercice au poids du corps. */
-const loadText = (b) => (b.kg ? `${fmt(b.kg)} kg${b.reps ? ` <span class="faint">× ${b.reps}</span>` : ''}` : b.reps ? `${b.reps} ${t('reps').toLowerCase()}` : '—');
-
-/* ---------- Vue Sport ---------- */
-function renderGym() {
-  const today = todayKey();
-  const done = doneWorkouts();
-  const planned = state.workouts.filter((w) => w.statut === 'planned' && w.date >= addDays(today, -7)).sort((a, b) => a.date.localeCompare(b.date));
-  const recent = done.slice(-8).reverse();
-  const shortDate = (d) => capitalize(parseDk(d).toLocaleDateString(t('locale'), { weekday: 'short', day: 'numeric', month: 'short' }));
-  const sessionRow = (w) => {
-    const items = itemsOf(w.id);
-    const vol = workoutVolume(w.id);
-    return `<button class="list-row" data-action="gym-open" data-id="${w.id}">
-      <span class="list-main"><span class="list-title">${esc(typeName(w.type_id))}</span><span class="muted small tnum">${shortDate(w.date)}${w.duree_min ? ` · ${w.duree_min} min` : ''}</span></span>
-      <span class="list-side tnum">${w.statut === 'planned' ? `<span class="faint">${t('plannedSession')}</span>` : `${t('exN', items.length)}<br><span class="faint">${fmt(vol, 0)} kg</span>`}</span>
+  // Les 7 jours en un coup d'œil
+  const dayCols = ws.days.map((d, i) => {
+    const lvl = d.future ? 'future' : d.excused ? 'excused' : d.rate == null ? 'none' : rateLevel(d.rate);
+    const pct = d.future ? '' : d.excused ? t('excusedShort') : d.rate == null ? '—' : `${Math.round(d.rate * 100)}%`;
+    const h = d.rate == null || d.future || d.excused ? 100 : Math.max(4, Math.round(d.rate * 100));
+    const label = `${formatLongDate(d.day)} — ${pct || t('future')}`;
+    return `<button class="wd-col ${d.day === today ? 'today' : ''}" data-action="go-day" data-day="${d.day}" aria-label="${esc(label)}">
+      <span class="wd-col-track"><span class="wd-col-fill lvl-${lvl}" style="height:${h}%"></span></span>
+      <span class="wd-col-pct tnum">${pct}</span>
+      <span class="wd-col-day">${t('dayShort')[i]} <span class="tnum">${parseDk(d.day).getDate()}</span></span>
     </button>`;
-  };
+  }).join('');
 
-  // Exercice sélectionné pour la progression : par défaut le plus fréquent.
-  const usage = new Map();
-  for (const s of state.workout_sets) usage.set(s.exercise_id, (usage.get(s.exercise_id) || 0) + 1);
-  const withData = state.exercises.filter((e) => usage.has(e.id)).sort((a, b) => usage.get(b.id) - usage.get(a.id));
-  if (!ui.gymExercise || !usage.has(ui.gymExercise)) ui.gymExercise = withData[0]?.id || null;
-  const hist = ui.gymExercise ? exerciseHistory(ui.gymExercise) : null;
-  const short = (d) => parseDk(d).toLocaleDateString(t('locale'), { day: 'numeric', month: 'short' });
-
-  // Records personnels (récents = 30 derniers jours, signalés discrètement).
-  const recordRows = withData.slice().sort((a, b) => GROUPS.indexOf(a.groupe) - GROUPS.indexOf(b.groupe) || a.nom.localeCompare(b.nom)).map((e) => {
-    const { best, best1 } = exerciseHistory(e.id);
-    const fresh = best.date && best.date >= addDays(today, -30);
-    return `<div class="rec-row ${e.id === ui.gymExercise ? 'sel' : ''}">
-      <button class="rec-name" data-action="gym-select-ex" data-id="${e.id}"><span>${esc(e.nom)}${fresh ? ` <span class="badge accent">${t('recent')}</span>` : ''}</span><span class="faint small">${esc(groupName(e.groupe))}</span></button>
-      <span class="tnum">${loadText(best)}</span>
-      <span class="tnum">${best1.v ? `${fmt(best1.v, 0)} kg` : '—'}</span>
+  // Par objectif
+  const cellTitle = { done: t('stDone'), partial: t('stPartial'), missed: t('stMissed'), excused: t('excused'), off: t('stOff'), future: t('future'), open: t('stOpen') };
+  const goalRows = ws.perGoal.map(({ g, cells, rate, doneCount, total, weekTarget }) => {
+    const extras = [];
+    if (isWeekly(g)) extras.push(`<span class="tnum">${fmt(doneCount)}/${g.fois_semaine}</span>`);
+    if (isNumber(g)) extras.push(`<span class="tnum">${fmtWeekAmount(total, g.unite)} / ${fmtWeekAmount(weekTarget, g.unite)}</span>`);
+    return `<div class="wg-row ${g.archived_at ? 'archived' : ''}">
+      <div class="wg-name">${esc(g.nom)}${g.archived_at ? ` <span class="badge">${t('archived')}</span>` : ''}
+        ${extras.length ? `<div class="muted small">${extras.join(' · ')}</div>` : ''}</div>
+      <div class="wg-cells">${cells.map((c, i) => `<span class="wg-cell c-${c}" title="${t('dayShort')[i]} · ${cellTitle[c]}"></span>`).join('')}</div>
+      <div class="wg-rate tnum">${rate == null ? '—' : `${Math.round(rate * 100)}%`}</div>
     </div>`;
   }).join('');
 
-  // Séances par semaine (12 dernières semaines).
-  const ws = weekStart(today);
+  // Tendance : 8 dernières semaines (jusqu'à la semaine affichée)
   const weeks = [];
-  for (let i = 11; i >= 0; i--) {
-    const s = addDays(ws, -7 * i), e = addDays(s, 6);
-    const n = done.filter((w) => w.date >= s && w.date <= e).length;
-    weeks.push({ v: n, label: i % 3 === 0 ? `${t('week').charAt(0)}${isoWeek(s)}` : '', title: `${t('weekNo', isoWeek(s))}`, muted: i === 0 });
+  for (let i = 7; i >= 0; i--) {
+    const st = addDays(start, -7 * i);
+    weeks.push({ rate: weekStats(st).rate, label: `${t('weekShort')}${isoWeek(st)}`, title: t('weekNo', isoWeek(st)), current: i === 0 });
   }
-  const weeklyTarget = gymGoals().find(isWeekly)?.fois_semaine || null;
 
-  // Volume par groupe musculaire sur le mois sélectionné.
-  const { y, m } = ui.month;
-  const mStart = dk(new Date(y, m, 1)), mEnd = dk(new Date(y, m + 1, 0));
-  const groupVol = Object.fromEntries(GROUPS.map((g) => [g, 0]));
-  for (const w of done) {
-    if (w.date < mStart || w.date > mEnd) continue;
-    for (const s of setsOf(w.id)) groupVol[findExercise(s.exercise_id)?.groupe || 'other'] += setVolume(s);
-  }
-  const gMax = Math.max(...Object.values(groupVol));
-  const groupBars = GROUPS.filter((g) => groupVol[g] > 0).sort((a, b) => groupVol[b] - groupVol[a]).map((g) => `<div class="wd-row wide">
-      <span class="wd-name">${esc(groupName(g))}</span>
-      <span class="wd-bar"><span style="width:${Math.round((groupVol[g] / gMax) * 100)}%"></span></span>
-      <span class="wd-val tnum">${fmt(groupVol[g], 0)} kg</span>
-    </div>`).join('');
-
-  const exSelect = withData.length ? `<select class="input" data-gym-exercise aria-label="${t('exerciseLabel')}">${withData.map((e) => `<option value="${e.id}" ${e.id === ui.gymExercise ? 'selected' : ''}>${esc(e.nom)}</option>`).join('')}</select>` : '';
-
-  const library = liveExercises();
-  const libRows = library.map((e) => `<div class="lib-row">
-      <input class="input" data-ex-rename="${e.id}" value="${esc(e.nom)}" aria-label="${t('exerciseName')}" enterkeyhint="done">
-      <select class="input" data-ex-group="${e.id}" aria-label="${t('muscleGroup')}">${GROUPS.map((g) => `<option value="${g}" ${g === e.groupe ? 'selected' : ''}>${esc(groupName(g))}</option>`).join('')}</select>
-      <button class="icon-btn sm danger" data-action="ex-delete" data-id="${e.id}" aria-label="${t('delete')}">${ICON.trash}</button>
-    </div>`).join('');
-  const typeRows = sortedTypes().map((x) => `<div class="lib-row two">
-      <input class="input" data-type-rename="${x.id}" value="${esc(x.nom)}" aria-label="${t('typeName')}" enterkeyhint="done">
-      <button class="icon-btn sm danger" data-action="type-delete" data-id="${x.id}" aria-label="${t('delete')}">${ICON.trash}</button>
-    </div>`).join('');
-
-  $('#view-gym').innerHTML = `
-    <div class="view-head">
-      <span></span>
-      <div class="view-title"><div class="eyebrow">${t('training')}</div><h2>${t('gymTitle')}</h2></div>
-      <span></span>
-    </div>
-    <div class="gym-grid">
-      <div class="gym-a">
-        <div class="row gym-actions">
-          <button class="btn btn-primary" data-action="gym-new" data-day="${today}">${ICON.plus}${t('newSession')}</button>
-          <button class="btn" data-action="gym-plan">${t('planSession')}</button>
-        </div>
-        ${planned.length ? `<h3 class="section-title">${t('upcomingSessions')}</h3><div class="card list">${planned.map(sessionRow).join('')}</div>` : ''}
-        <h3 class="section-title">${t('recentSessions')}</h3>
-        <div class="card list">${recent.length ? recent.map(sessionRow).join('') : `<p class="muted small">${t('noSessions')}</p>`}</div>
+  $('#view-week').innerHTML = `${head}
+    <div class="wk-report">
+      <div class="wk-a">
+        ${summary}
+        <h3 class="section-title">${t('weekAtGlance')}</h3>
+        <div class="card"><div class="wd-cols">${dayCols}</div></div>
+        <h3 class="section-title">${t('trend8')}</h3>
+        <div class="card">${trendChart(weeks)}</div>
       </div>
-
-      <div class="gym-b">
-        <h3 class="section-title">${t('library')}</h3>
-        <div class="card">
-          ${library.length ? `<div class="lib">${libRows}</div>` : `<p class="muted small">${t('emptyLibrary')}</p><button class="btn full" data-action="gym-defaults">${t('loadDefaults')}</button>`}
-          <form class="lib-row add" data-form="add-exercise">
-            <input class="input" name="nom" placeholder="${t('exerciseName')}" maxlength="60" autocomplete="off">
-            <select class="input" name="groupe" aria-label="${t('muscleGroup')}">${GROUPS.map((g) => `<option value="${g}">${esc(groupName(g))}</option>`).join('')}</select>
-            <button class="icon-btn sm" aria-label="${t('addBtn')}">${ICON.plus}</button>
-          </form>
-        </div>
-
-        <h3 class="section-title">${t('types')}</h3>
-        <div class="card">
-          <div class="lib">${typeRows}</div>
-          <form class="lib-row two add" data-form="add-type">
-            <input class="input" name="nom" placeholder="${t('typeName')}" maxlength="40" autocomplete="off">
-            <button class="icon-btn sm" aria-label="${t('addBtn')}">${ICON.plus}</button>
-          </form>
-        </div>
-      </div>
-
-      <div class="gym-c">
-        <h3 class="section-title first">${t('progress')}</h3>
-        <div class="card">
-          ${exSelect}
-          ${hist ? `
-            <div class="pr-line">
-              <div><div class="label">${t('maxKg')}</div><div class="kpi tnum">${loadText(hist.best)}</div><div class="faint small tnum">${hist.best.date ? short(hist.best.date) : ''}</div></div>
-              <div><div class="label">${t('e1rm')}</div><div class="kpi tnum">${hist.best1.v ? `${fmt(hist.best1.v, 0)} kg` : '—'}</div><div class="faint small tnum">${hist.best1.date ? short(hist.best1.date) : ''}</div></div>
-            </div>
-            <div class="chart-title label">${t('maxLoad')}</div>
-            ${lineChart(hist.rows.map((r) => ({ date: r.date, v: r.maxKg })))}
-            <div class="chart-title label">${t('volumeKg')}</div>
-            ${barChart(hist.rows.slice(-24).map((r) => ({ v: r.vol, title: short(r.date) })))}`
-          : `<p class="muted small">${t('noChartData')}</p>`}
-        </div>
-
-        <h3 class="section-title">${t('records')}</h3>
+      <div class="wk-b">
+        <h3 class="section-title first">${t('perGoal')}</h3>
         <div class="card list">
-          ${recordRows ? `<div class="rec-row head label"><span>${t('exerciseLabel')}</span><span>${t('maxKg')}</span><span>${t('e1rm')}</span></div>${recordRows}` : `<p class="muted small">${t('noChartData')}</p>`}
+          ${goalRows ? `<div class="wg-row head"><span></span><div class="wg-cells">${t('dayLetters').map((l) => `<span class="wg-head">${l}</span>`).join('')}</div><span class="wg-rate label">${t('weekShortRate')}</span></div>${goalRows}` : `<p class="muted small">${t('noData')}</p>`}
         </div>
-
-        <h3 class="section-title">${t('sessionsPerWeek')}</h3>
-        <div class="card">${barChart(weeks, { target: weeklyTarget })}</div>
-
-        <h3 class="section-title">${t('groupVolume', `${monthName(m).toLowerCase()} ${y}`)}</h3>
-        <div class="card wd">${groupBars || `<p class="muted small">${t('noChartData')}</p>`}</div>
+        <div class="wg-legend">
+          <span><i class="wg-cell c-done"></i>${t('stDone')}</span>
+          <span><i class="wg-cell c-partial"></i>${t('stPartial')}</span>
+          <span><i class="wg-cell c-missed"></i>${t('stMissed')}</span>
+          <span><i class="wg-cell c-excused"></i>${t('excused')}</span>
+          <span><i class="wg-cell c-off"></i>${t('stOff')}</span>
+        </div>
+        ${end >= today ? renderUpcoming(start, true) : ''}
       </div>
     </div>`;
+  focusTaskForm();
+}
+
+/** Donne le focus au champ « tâche » qui vient d'être ouvert dans la vue Semaine. */
+function focusTaskForm() {
+  if (ui.addingTaskDay) $('#view-week .up-form input[name=titre]')?.focus();
 }
 
 /* =====================================================================
@@ -2511,7 +2175,6 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'set-type': setType(id, value); break;
-    case 'set-module': updateGoal(id, { module: value === 'gym' ? 'gym' : null }); break;
     case 'set-freq': setFrequency(id, value); break;
     case 'set-times': updateGoal(id, { fois_semaine: Number(value), jours_actifs: null }); break;
     case 'days-toggle': toggleGoalDay(id, Number(btn.dataset.day)); break;
@@ -2529,7 +2192,6 @@ document.addEventListener('click', async (e) => {
     case 'tab': setTab(btn.dataset.tab); break;
 
     // Planification
-    case 'toggle-day': toggleCheck(id, btn.dataset.day); break;
     case 'task-toggle': toggleTask(id); break;
     case 'task-delete': deleteTask(id); break;
     case 'wk-add-task': ui.addingTaskDay = btn.dataset.day; render(); break;
@@ -2537,33 +2199,10 @@ document.addEventListener('click', async (e) => {
     case 'next-week': setDay(addDays(ui.day, 7)); break;
     case 'this-week': setDay(todayKey()); break;
 
-    // Sport
-    case 'gym-open': openWorkout({ id }); break;
-    case 'gym-new': openWorkout({ day: btn.dataset.day }); break;
-    case 'gym-day': openGymDay(btn.dataset.day); break;
-    case 'gym-plan': openWorkout({ day: addDays(todayKey(), 1) }); break;
-    case 'gym-defaults': loadDefaultLibrary(); if (draft) renderWorkoutEditor(); break;
-    case 'gym-select-ex': ui.gymExercise = id; render(); break;
-    case 'ex-delete': deleteExercise(id); break;
-    case 'type-delete': deleteType(id); break;
-    case 'wo-repeat': if (fillFromLast()) renderWorkoutEditor(); break;
-    case 'wo-add-set': {
-      const it = draft.items[Number(btn.dataset.i)];
-      const prev = it.sets[it.sets.length - 1];
-      it.sets.push({ id: uuid(), reps: prev?.reps ?? null, kg: prev?.kg ?? null });
-      renderWorkoutEditor();
-      break;
-    }
-    case 'wo-del-set': draft.items[Number(btn.dataset.i)].sets.splice(Number(btn.dataset.j), 1); renderWorkoutEditor(); break;
-    case 'wo-del-ex': draft.items.splice(Number(btn.dataset.i), 1); renderWorkoutEditor(); break;
-    case 'wo-move-ex': {
-      const i = Number(btn.dataset.i), j = i + Number(btn.dataset.dir);
-      if (j >= 0 && j < draft.items.length) { [draft.items[i], draft.items[j]] = [draft.items[j], draft.items[i]]; renderWorkoutEditor(); }
-      break;
-    }
-    case 'wo-save': saveWorkout(); break;
-    case 'wo-delete': deleteWorkout(); break;
     case 'lang': setLang(btn.dataset.lang); break;
+    case 'theme': setTheme(value); break;
+    case 'seed-defaults': if (seedIfEmpty()) commit(); break;
+    case 'continue-local': $('#dlg-settings').close(); if (seedIfEmpty()) commit(); break;
     case 'open-settings': openSettings(); break;
     case 'close-dialog': btn.closest('dialog').close(); break;
     case 'export': exportData(); break;
@@ -2601,10 +2240,6 @@ document.addEventListener('submit', (e) => {
     ui.addingTaskDay = null;
     addTask(form.dataset.day, titre, form.heure.value);
     if (form.closest('#view-today')) $('#view-today .task-form input[name=titre]')?.focus();
-  } else if (kind === 'add-exercise') {
-    addExercise(form.nom.value, form.groupe.value);
-  } else if (kind === 'add-type') {
-    addType(form.nom.value);
   } else if (kind === 'excuse') {
     const raison = form.raison.value.trim();
     $('#dlg-day').close();
@@ -2626,31 +2261,9 @@ document.addEventListener('change', (e) => {
   else if (d.valueGoal) setValue(d.valueGoal, ui.day, el.value);
   else if (d.goalCible) { const v = Number(String(el.value).replace(',', '.')); if (v > 0) updateGoal(d.goalCible, { cible: v }); else render(); }
   else if (d.goalUnite) updateGoal(d.goalUnite, { unite: el.value.trim() || null });
-  else if (d.exRename) { const v = el.value.trim(); if (v && v !== findExercise(d.exRename)?.nom) updateExercise(d.exRename, { nom: v }); else render(); }
-  else if (d.exGroup) updateExercise(d.exGroup, { groupe: el.value });
-  else if (d.typeRename) renameType(d.typeRename, el.value);
-  else if (d.gymExercise != null && el.matches('[data-gym-exercise]')) { ui.gymExercise = el.value; render(); }
-  else if (el.matches('[data-add-exercise]') && draft) {
-    if (el.value) { draft.items.push({ exercise_id: el.value, sets: [{ id: uuid(), reps: null, kg: null }] }); renderWorkoutEditor(); }
-  } else if (d.wd && draft) {
-    draft[d.wd] = d.wd === 'type_id' ? (el.value || null) : el.value;
-    if (d.wd === 'date' || d.wd === 'type_id') renderWorkoutEditor();
-  }
   else if (d.noteDay) {
     const note = el.value.trim();
     if ((dayInfo(d.noteDay)?.note || '') !== note) updateDay(d.noteDay, { note: note || null });
-  }
-});
-
-/** Saisie dans l'éditeur de séance : mise à jour du brouillon sans ré-afficher. */
-document.addEventListener('input', (e) => {
-  const el = e.target;
-  if (!draft) return;
-  if (el.dataset.set) {
-    const [i, j, f] = el.dataset.set.split(':');
-    draft.items[Number(i)].sets[Number(j)][f] = el.value === '' ? null : Number(el.value);
-  } else if (el.dataset.wd === 'note' || el.dataset.wd === 'duree_min') {
-    draft[el.dataset.wd] = el.value;
   }
 });
 
@@ -2658,7 +2271,7 @@ document.addEventListener('keydown', (e) => {
   const el = e.target;
   if (el.tagName !== 'INPUT') return;
   const d = el.dataset;
-  if (e.key === 'Enter' && (d.renameGoal || d.renameMoment || d.valueGoal || d.goalCible || d.goalUnite || d.exRename || d.typeRename)) { e.preventDefault(); el.blur(); }
+  if (e.key === 'Enter' && (d.renameGoal || d.renameMoment || d.valueGoal || d.goalCible || d.goalUnite)) { e.preventDefault(); el.blur(); }
   if (e.key === 'Escape') {
     if (ui.adding) { ui.adding = null; render(); }
     if (ui.addingMoment) { ui.addingMoment = false; render(); }
@@ -2676,7 +2289,6 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('focusout', () => { setTimeout(() => { if (renderPending) render({ background: true }); }, 50); });
 
 $('#dlg-goal').addEventListener('close', () => { ui.goalSheet = null; });
-$('#dlg-workout').addEventListener('close', () => { draft = null; });
 $('#dlg-settings').addEventListener('close', () => {
   if (!state.meta.welcomeDone) { state.meta.welcomeDone = true; saveState(); }
 });
@@ -2701,7 +2313,8 @@ window.addEventListener('online', () => { if (session) syncNow(); });
 window.addEventListener('offline', () => { if (session) setSyncStatus('offline', 'stOffline'); });
 
 /* ---------- Démarrage ---------- */
-autoLinkGym();
+applyTheme();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (THEME === 'system') applyTheme(); });
 saveState();
 setTab('today');
 render();

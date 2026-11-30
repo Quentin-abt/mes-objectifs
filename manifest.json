@@ -1,14 +1,14 @@
 {
-  "name": "My Goals",
-  "short_name": "My Goals",
-  "description": "Daily goal tracker, synced between phone and computer.",
-  "lang": "en",
+  "name": "Mes Objectifs",
+  "short_name": "Objectifs",
+  "description": "Suivi d’objectifs quotidiens, synchronisé entre téléphone et ordinateur.",
+  "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0b0c0e",
-  "theme_color": "#0b0c0e",
+  "background_color": "#f4f5f7",
+  "theme_color": "#f4f5f7",
   "icons": [
     {
       "src": "icons/icon-192.png",
