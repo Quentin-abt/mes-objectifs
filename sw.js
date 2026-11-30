@@ -1,12 +1,13 @@
 /* =====================================================================
    Service worker — Mes Objectifs
    - Pré-charge les fichiers de l'app pour l'ouverture hors ligne.
-   - Pages : réseau d'abord (pour avoir la dernière version), cache sinon.
-   - Fichiers statiques : cache immédiat + mise à jour en arrière-plan.
+   - Pages et fichiers de l'app : réseau d'abord (la dernière version s'affiche
+     dès la première ouverture), cache si hors ligne ou réseau trop lent.
+   - Police et client Supabase (versions figées) : cache d'abord.
    - Les appels à Supabase ne sont jamais mis en cache.
    Pensez à changer CACHE_VERSION quand vous modifiez l'app.
    ===================================================================== */
-const CACHE_VERSION = 'mes-objectifs-v9';
+const CACHE_VERSION = 'mes-objectifs-v10';
 const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js';
 const ASSETS = [
   './',
@@ -59,17 +60,38 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Autres fichiers (même origine, CDN, police Google) : cache d'abord, rafraîchi en arrière-plan.
-  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (url.origin === self.location.origin || req.url === SUPABASE_CDN || isFont) {
+  // Fichiers de l'app (même origine) : réseau d'abord, cache en secours (hors ligne ou > 4 s).
+  if (url.origin === self.location.origin) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_VERSION);
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req).then((res) => {
+      try {
+        const res = await Promise.race([
+          fetch(req, { cache: 'no-cache' }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
+        ]);
+        if (res && res.ok) cache.put(req, res.clone());
+        return res;
+      } catch (e) {
+        return (await cache.match(req, { ignoreSearch: true })) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Police Google et client Supabase (versions figées) : cache d'abord.
+  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  if (req.url === SUPABASE_CDN || isFont) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_VERSION);
+      const cached = await cache.match(req);
+      if (cached) return cached;
+      try {
+        const res = await fetch(req);
         if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
         return res;
-      }).catch(() => null);
-      return cached || (await network) || Response.error();
+      } catch (e) {
+        return Response.error();
+      }
     })());
   }
 });
