@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.5.0';
+const APP_VERSION = '3.6.0';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -209,6 +209,8 @@ const I18N = {
     emptyDescLocal: 'Start with the default goals, or add your own moments with Edit.',
     createDefaults: 'Create default goals', signIn: 'Sign in',
     quoteTitle: 'Thought of the day', quoteNext: 'Another one',
+    accentColor: 'Accent colour', accent_green: 'Green', accent_blue: 'Blue', accent_violet: 'Violet', accent_graphite: 'Graphite',
+    dayComplete: 'Day complete', weekStrip: 'This week',
     myQuotes: 'My quotes', manageQuotes: 'Manage my quotes', editQuotes: 'Edit my quotes',
     quotesDesc: 'One of your quotes is shown each day in the Day view, the same on all your devices.',
     quotePlaceholder: 'New quote…', addQuote: 'Add', noQuotes: 'No quotes yet.',
@@ -308,6 +310,8 @@ const I18N = {
     emptyDescLocal: 'Commencez avec les objectifs par défaut, ou ajoutez vos propres moments avec Modifier.',
     createDefaults: 'Créer les objectifs par défaut', signIn: 'Se connecter',
     quoteTitle: 'Phrase du jour', quoteNext: 'Une autre',
+    accentColor: 'Couleur d’accent', accent_green: 'Vert', accent_blue: 'Bleu', accent_violet: 'Violet', accent_graphite: 'Graphite',
+    dayComplete: 'Journée complète', weekStrip: 'Cette semaine',
     myQuotes: 'Mes phrases', manageQuotes: 'Gérer mes phrases', editQuotes: 'Modifier mes phrases',
     quotesDesc: 'Chaque jour, une de vos phrases s’affiche dans la vue Jour (la même sur tous vos appareils).',
     quotePlaceholder: 'Nouvelle phrase…', addQuote: 'Ajouter', noQuotes: 'Aucune phrase pour l’instant.',
@@ -344,8 +348,24 @@ let THEME = (() => {
 })();
 
 /** Applique le thème (attribut data-theme sur <html> + couleur de la barre système). */
+const ACCENT_KEY = 'mes-objectifs:accent';
+const ACCENTS = ['green', 'blue', 'violet', 'graphite'];
+let ACCENT = (() => {
+  try { const v = localStorage.getItem(ACCENT_KEY); if (ACCENTS.includes(v)) return v; } catch (e) { /* stockage indisponible */ }
+  return 'green';
+})();
+
+function setAccent(v) {
+  if (!ACCENTS.includes(v)) return;
+  ACCENT = v;
+  try { localStorage.setItem(ACCENT_KEY, v); } catch (e) { /* stockage indisponible */ }
+  applyTheme();
+  render();
+}
+
 function applyTheme() {
   document.documentElement.dataset.theme = THEME;
+  document.documentElement.dataset.accent = ACCENT;
   const dark = THEME === 'dark' || (THEME === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#181a1e' : '#f4f5f7');
 }
@@ -1371,9 +1391,10 @@ function renderToday() {
         <div class="summary-sub">${st.total ? t('plannedGoals', st.total) : t('noGoalsToday')} · ${t('futureLocked')}</div>
       </div>`;
   } else {
-    summary = `<div class="summary">
-        <div class="summary-top"><span class="label">${t('dailyCompletion')}</span><span class="summary-val">${st.total ? pct : '—'}${st.total ? '<small>%</small>' : ''}</span></div>
-        <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    const complete = st.total && st.score >= st.total - EPS;
+    summary = `<div class="summary ${complete ? 'complete' : ''}">
+        <div class="summary-top"><span class="label">${complete ? `${ICON.check}${t('dayComplete')}` : t('dailyCompletion')}</span><span class="summary-val">${st.total ? pct : '—'}${st.total ? '<small>%</small>' : ''}</span></div>
+        ${segmentBar(day, pct)}
         <div class="summary-sub">${st.total ? `${t('dayCount', st.full, st.total)} · ${pct} %` : t('noGoalsToday')}</div>
       </div>`;
   }
@@ -1387,6 +1408,7 @@ function renderToday() {
       </div>
       <button class="icon-btn" data-action="next-day" aria-label="${t('nextDay')}">${ICON.right}</button>
     </div>
+    ${renderWeekStrip(day)}
     <div class="day-layout">
     <div class="day-main">
     ${summary}
@@ -1619,6 +1641,40 @@ function renderQuotes() {
         <button class="icon-btn sm danger" data-action="quote-delete" data-id="${x.id}" aria-label="${t('delete')}">${ICON.trash}</button>
       </div>`).join('')}</div>` : `<p class="muted small">${t('noQuotes')}</p>`}
     <div class="row-end"><button class="btn btn-primary" data-action="close-dialog">${t('ok')}</button></div>`;
+}
+
+/**
+ * Barre de progression segmentée : un segment par objectif du jour,
+ * rempli selon son avancement (prorata pour les objectifs chiffrés).
+ * Au-delà de 16 objectifs, barre continue classique.
+ */
+function segmentBar(day, pct) {
+  const goals = state.goals.filter((g) => goalActiveOn(g, day))
+    .sort((a, b) => (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
+  const aria = `role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"`;
+  if (!goals.length || goals.length > 16) return `<div class="bar" ${aria}><span style="width:${pct}%"></span></div>`;
+  return `<div class="segbar" ${aria}>${goals.map((g) => {
+    const f = fracOf(g, day);
+    return `<span class="seg ${f >= 1 - EPS ? 'full' : ''}" title="${esc(g.nom)}"><i style="width:${Math.round(f * 100)}%"></i></span>`;
+  }).join('')}</div>`;
+}
+
+/** Bande de la semaine (vue Jour) : 7 pastilles colorées selon le %, toucher = changer de jour. */
+function renderWeekStrip(day) {
+  const start = weekStart(day);
+  const today = todayKey();
+  const letters = t('dayLetters');
+  return `<nav class="week-strip" aria-label="${t('weekStrip')}">${Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(start, i);
+    const lvl = dayLevel(d);
+    const s = lvl === 'future' || lvl === 'none' || lvl === 'excused' ? null : dayStats(d);
+    const label = `${formatLongDate(d)}${s ? ` — ${Math.round((s.score / s.total) * 100)}%` : ''}`;
+    return `<button class="ws-day ${d === day ? 'selected' : ''} ${d === today ? 'today' : ''}" data-action="open-day" data-day="${d}" aria-label="${esc(label)}" ${d === day ? 'aria-current="date"' : ''}>
+      <span class="ws-letter">${letters[i]}</span>
+      <span class="ws-num tnum">${parseDk(d).getDate()}</span>
+      <span class="ws-dot lvl-${lvl}"></span>
+    </button>`;
+  }).join('')}</nav>`;
 }
 
 /* ---------- Écran 2 : Calendrier (heatmap) ---------- */
@@ -1921,6 +1977,11 @@ function renderSettings() {
     <h3 class="section-title">${t('theme')}</h3>
     <div class="segmented" role="group" aria-label="${t('theme')}">
       ${['light', 'dark', 'system'].map((v) => `<button data-action="theme" data-value="${v}" class="${THEME === v ? 'on' : ''}">${t('theme' + capitalize(v))}</button>`).join('')}
+    </div>
+    <h3 class="section-title">${t('accentColor')}</h3>
+    <div class="accent-picker" role="group" aria-label="${t('accentColor')}">
+      ${ACCENTS.map((v) => `<button data-action="accent" data-value="${v}" class="accent-opt ${ACCENT === v ? 'on' : ''}" aria-pressed="${ACCENT === v}">
+        <span class="swatch sw-${v}"></span>${t('accent_' + v)}</button>`).join('')}
     </div>
     <h3 class="section-title">${t('myQuotes')}</h3>
     <div class="row">
@@ -2383,6 +2444,7 @@ document.addEventListener('click', async (e) => {
 
     case 'lang': setLang(btn.dataset.lang); break;
     case 'theme': setTheme(value); break;
+    case 'accent': setAccent(value); break;
     case 'seed-defaults': if (seedIfEmpty()) commit(); break;
     case 'continue-local': $('#dlg-settings').close(); if (seedIfEmpty()) commit(); break;
     case 'open-settings': openSettings(); break;
