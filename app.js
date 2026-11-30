@@ -1065,14 +1065,15 @@ function renderSettings() {
       </div>`;
   } else if (loginStep.stage === 'sent') {
     account = `<p>Un email a été envoyé à <strong>${esc(loginStep.email)}</strong>.</p>
-      <p class="small">Sur cet appareil, <strong>tapez le code à 6 chiffres</strong> reçu par email (recommandé sur iPhone, depuis l'app installée) — ou cliquez sur le lien.</p>
+      <p class="small"><strong>Android / PC :</strong> cliquez simplement sur le lien de l'email.</p>
+      <p class="small"><strong>iPhone (app installée) :</strong> dans Mail, <em>appui long</em> sur le lien → <em>Copier le lien</em>, puis collez-le ci-dessous. (Si l'email contient un code à 6 chiffres, vous pouvez aussi le taper.)</p>
       <form data-form="otp" class="row">
-        <input class="inline-input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" placeholder="123456" required>
+        <input class="inline-input" name="code" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Coller le lien (ou le code)" required>
         <button class="btn btn-primary">Valider</button>
       </form>
       <button class="link" data-action="login-restart">Changer d'email / renvoyer</button>`;
   } else {
-    account = `<p>Connectez-vous pour synchroniser vos objectifs entre téléphone et PC. Pas de mot de passe : vous recevez un lien (et un code) par email. Une seule fois par appareil.</p>
+    account = `<p>Connectez-vous pour synchroniser vos objectifs entre téléphone et PC. Pas de mot de passe : vous recevez un lien par email. Une seule fois par appareil.</p>
       <form data-form="login" class="row">
         <input class="inline-input" name="email" type="email" autocomplete="email" placeholder="vous@exemple.fr" required>
         <button class="btn btn-primary">Recevoir le lien</button>
@@ -1102,9 +1103,32 @@ async function sendMagicLink(email) {
   renderSettings();
 }
 
-async function verifyCode(code) {
-  const { error } = await sb.auth.verifyOtp({ email: loginStep.email, token: code.trim(), type: 'email' });
-  if (error) { toast('Code invalide ou expiré'); return; }
+/**
+ * Connexion sans ouvrir le lien dans le navigateur :
+ *  - soit un code à 6 chiffres (si l'email en contient un),
+ *  - soit le lien de l'email collé tel quel : on en extrait le jeton
+ *    (paramètre « token ») et on le vérifie directement depuis l'app.
+ * Indispensable sur iPhone, où l'app installée ne partage pas la session de Safari.
+ */
+async function verifyCode(input) {
+  const value = input.trim();
+  let error;
+  if (/^\d{6,10}$/.test(value)) {
+    ({ error } = await sb.auth.verifyOtp({ email: loginStep.email, token: value, type: 'email' }));
+  } else {
+    let url = null;
+    try { url = new URL(value); } catch (e) { /* pas un lien */ }
+    const tokenHash = url && (url.searchParams.get('token') || url.searchParams.get('token_hash'));
+    if (!tokenHash) { toast('Collez le lien complet reçu par email (ou le code)'); return; }
+    const linkType = url.searchParams.get('type');
+    // Le type du lien (magiclink ou signup) d'abord, puis « email » en secours.
+    const types = [...new Set([linkType === 'signup' ? 'signup' : 'magiclink', 'email'])];
+    for (const type of types) {
+      ({ error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type }));
+      if (!error) break;
+    }
+  }
+  if (error) { toast('Lien ou code invalide ou expiré — redemandez un email'); return; }
   loginStep = { stage: 'idle' };
   $('#dlg-settings').close();
 }

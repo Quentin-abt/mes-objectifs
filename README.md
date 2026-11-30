@@ -46,15 +46,9 @@ Application de suivi d'objectifs quotidiens (habit tracker). PWA en HTML/CSS/JS 
    - **Redirect URLs** → *Add URL* : `https://VOTRE-PSEUDO.github.io/mes-objectifs/**`
    - (Pour tester en local, ajoutez aussi `http://localhost:8000/**`.)
    - **Save**.
-3. **Important pour l'iPhone : ajouter le code à 6 chiffres dans l'email.**
-   Sur iPhone, l'app installée sur l'écran d'accueil n'a pas la même mémoire que Safari. Un clic sur le lien vous connecterait dans Safari, pas dans l'app. La solution : taper le code reçu par email directement dans l'app.
-   Menu **Authentication** → **Emails** (ou *Email Templates*) → **Magic Link** → remplacez le contenu par :
-   ```html
-   <h2>Connexion à Mes Objectifs</h2>
-   <p>Votre code : <strong style="font-size:24px">{{ .Token }}</strong></p>
-   <p>Ou cliquez sur ce lien : <a href="{{ .ConfirmationURL }}">Se connecter</a></p>
-   ```
-   **Save**. Faites de même pour le modèle **Confirm signup** : il est utilisé lors de la toute première connexion d'une adresse.
+3. **Modèles d'email : rien à modifier.** Supabase n'autorise la personnalisation des emails qu'avec un serveur SMTP à vous, ce qui est inutile ici. L'email par défaut contient un lien, qui suffit :
+   - **Android / PC** : on clique sur le lien.
+   - **iPhone** : l'app installée sur l'écran d'accueil ne partage pas sa mémoire avec Safari. Dans Mail, on fait un *appui long sur le lien → Copier le lien*, puis on le colle dans l'app (voir étape 5).
 
 > ℹ️ L'envoi d'emails intégré à Supabase est limité à quelques emails par heure. Comme on ne se connecte qu'une fois par appareil, c'est largement suffisant.
 
@@ -91,12 +85,12 @@ Ouvrez d'abord l'adresse GitHub Pages dans le navigateur du téléphone.
 
 **Android (Chrome)**
 1. Menu **⋮** → **Installer l'application** (ou *Ajouter à l'écran d'accueil*).
-2. Ouvrez l'app depuis l'icône **Mes Objectifs** → roue dentée → saisissez votre email → **Recevoir le lien** → cliquez sur le lien de l'email, ou tapez le code.
+2. Ouvrez l'app depuis l'icône **Mes Objectifs** → roue dentée → saisissez votre email → **Recevoir le lien** → cliquez sur le lien de l'email.
 
 **iPhone (Safari obligatoirement)**
 1. Bouton **Partager** (carré avec une flèche) → **Sur l'écran d'accueil** → **Ajouter**.
 2. Ouvrez l'app **depuis l'icône** → roue dentée → votre email → **Recevoir le lien**.
-3. Dans l'app Mail, **ne cliquez pas sur le lien** : copiez le **code à 6 chiffres**, revenez dans l'app et tapez-le → **Valider**.
+3. Dans l'app Mail, **ne touchez pas le lien** : faites un **appui long** dessus → **Copier le lien**. Revenez dans l'app, collez-le dans le champ → **Valider**.
 
 **PC** : ouvrez l'adresse dans Chrome ou Edge, connectez-vous de la même façon. Vous pouvez aussi l'installer via l'icône « Installer » de la barre d'adresse.
 
