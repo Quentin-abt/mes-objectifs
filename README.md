@@ -124,6 +124,9 @@ Ouvrez d'abord l'adresse GitHub Pages dans le navigateur du téléphone.
 2. Ouvrez l'app depuis l'icône **Mes Objectifs** → roue dentée → saisissez votre email → **Recevoir le lien** → cliquez sur le lien de l'email.
 
 **iPhone (Safari obligatoirement)**
+
+> Le plus simple sur iPhone : sur le PC (déjà connecté), Réglages → **Mot de passe** → définissez un mot de passe. Puis dans l'app installée sur l'iPhone : Réglages → onglet **Mot de passe** → email + mot de passe.
+
 1. Bouton **Partager** (carré avec une flèche) → **Sur l'écran d'accueil** → **Ajouter**.
 2. Ouvrez l'app **depuis l'icône** → roue dentée → votre email → **Recevoir le lien**.
 3. Dans l'app Mail, **ne touchez pas le lien** : faites un **appui long** dessus → **Copier le lien**. Revenez dans l'app, collez-le dans le champ → **Valider**.

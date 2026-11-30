@@ -866,3 +866,12 @@ body::before {
 @media (min-width: 1024px) { body::before { height: 420px; } }
 /* Textes posés sur le bandeau : gris plus foncé pour rester lisibles (contraste ≥ 4,5:1) */
 .day-title .eyebrow, .view-title .eyebrow, .ws-letter { color: var(--text-2); }
+
+/* ---------- v3.9 : connexion ---------- */
+.login-tabs { margin: 4px 0 10px; }
+.login-form { display: grid; gap: 8px; margin: 10px 0; }
+.login-msg { margin: 8px 0; padding: 9px 12px; border-radius: var(--r); font-size: .84rem; line-height: 1.4; border: 1px solid var(--border); background: var(--surface-2); }
+.login-msg.error { border-color: var(--danger); color: var(--danger); background: transparent; }
+.login-msg.ok { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
+.login-msg.info { color: var(--text-2); }
+dialog .toast { position: fixed; }
