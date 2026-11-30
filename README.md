@@ -3,7 +3,7 @@
 Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée sur GitHub Pages, synchronisée entre téléphone et PC avec Supabase.
 
 - **Navigation** : trois onglets **Jour / Semaine / Mois** (barre en bas sur mobile, en haut sur PC). L'app s'ouvre toujours sur **Jour**, à la date du jour.
-- **Jour** : taux du jour, objectifs par moment ; sur PC, tâches et note du jour dans une colonne à droite.
+- **Jour** : taux du jour, objectifs par moment ; sur PC, phrase du jour, tâches et note dans une colonne à droite. **Mes phrases** (crayon sur la phrase du jour, ou Réglages) : vos propres phrases motivantes, synchronisées ; une s'affiche chaque jour.
 - **Mois** : calendrier (clic sur un jour = ouvrir ce jour) et statistiques du mois côte à côte sur PC, l'un sous l'autre sur mobile.
 - **Aujourd'hui** : taux de réalisation du jour, objectifs à cocher ou **chiffrés** (valeur saisie, prorata), note du jour, **jour excusé** (maladie, voyage, repos…), flèches ← → pour corriger un jour passé.
 - **Fréquences** : quotidien, jours précis de la semaine, ou **X fois par semaine** avec compteur hebdomadaire (2/3).
@@ -51,6 +51,7 @@ Réglages (roue dentée) : thème **Clair** (par défaut), **Sombre** ou **Syst�
 | `supabase-migration-v2.sql` | Migration v1 → v2 (incluse dans la v3) |
 | `supabase-migration-v3.sql` | Migration vers la v3 (inclut la v2), sans perte de données |
 | `supabase-migration-v4-doublons.sql` | Nettoyage des doublons + contraintes uniques |
+| `supabase-migration-v5-phrases.sql` | Table des phrases motivantes personnelles |
 | `supabase-suppression-sport.sql` | Facultatif : supprime les tables de l'ancien module Sport |
 
 ---
