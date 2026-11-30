@@ -1,21 +1,26 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Mes Objectifs</title>
-  <meta name="description" content="Suivi d'objectifs quotidiens, synchronisé entre téléphone et PC.">
+  <title>My Goals</title>
+  <meta name="description" content="Daily goal tracker, synced between phone and computer.">
+  <meta name="color-scheme" content="dark">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0f1117" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#0b0c0e">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Objectifs">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="My Goals">
+
+  <!-- Police Inter (repli sur la police système si hors ligne) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 
   <link rel="stylesheet" href="style.css">
 </head>
@@ -24,37 +29,58 @@
   <!-- Barre du haut -->
   <header class="topbar">
     <div class="brand">
-      <img src="icons/icon-192.png" alt="" width="28" height="28">
-      <span>Mes Objectifs</span>
+      <img src="icons/icon-192.png" alt="" width="30" height="30">
+      <span id="brand-name">My Goals</span>
     </div>
+    <!-- Navigation PC -->
+    <nav class="desk-nav segmented" aria-label="Navigation">
+      <button data-action="tab" data-tab="today" data-i18n="navOverview">Overview</button>
+      <button data-action="tab" data-tab="week" data-i18n="tabWeek">Week</button>
+      <button data-action="tab" data-tab="gym" data-i18n="tabGym">Training</button>
+    </nav>
     <div class="topbar-actions">
-      <span id="sync-dot" class="sync-dot" title="Synchronisation"></span>
-      <button class="icon-btn" data-action="open-settings" aria-label="Réglages">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
+      <!-- Sélecteur de langue -->
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button data-action="lang" data-lang="en" class="on">EN</button>
+        <button data-action="lang" data-lang="fr">FR</button>
+      </div>
+      <span id="sync-dot" class="sync-dot" title=""></span>
+      <button class="icon-btn" data-action="open-settings" data-i18n-aria="settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       </button>
     </div>
   </header>
 
   <!-- Contenu : les 3 écrans (un seul visible sur mobile, les 3 côte à côte sur PC) -->
   <main id="app" class="layout">
-    <section id="view-today" class="panel view" data-view="today" aria-label="Aujourd'hui"></section>
-    <section id="view-calendar" class="panel view" data-view="calendar" aria-label="Calendrier"></section>
-    <section id="view-stats" class="panel view" data-view="stats" aria-label="Statistiques"></section>
+    <section id="view-today" class="panel view" data-view="today"></section>
+    <section id="view-calendar" class="panel view" data-view="calendar"></section>
+    <section id="view-stats" class="panel view" data-view="stats"></section>
+    <section id="view-week" class="panel view wide" data-view="week"></section>
+    <section id="view-gym" class="panel view wide" data-view="gym"></section>
   </main>
 
   <!-- Navigation par onglets (mobile) -->
   <nav class="tabbar" aria-label="Navigation">
     <button data-action="tab" data-tab="today" class="tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 12.5 9 17.5 20 6.5"/></svg>
-      <span>Aujourd'hui</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
+      <span data-i18n="tabToday">Today</span>
+    </button>
+    <button data-action="tab" data-tab="week" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8.5 9v11M15.5 9v11"/></svg>
+      <span data-i18n="tabWeek">Week</span>
     </button>
     <button data-action="tab" data-tab="calendar" class="tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3.5 10h17M8 3v4M16 3v4"/></svg>
-      <span>Calendrier</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span data-i18n="tabCalendar">Calendar</span>
     </button>
     <button data-action="tab" data-tab="stats" class="tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-      <span>Stats</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg>
+      <span data-i18n="tabStats">Stats</span>
+    </button>
+    <button data-action="tab" data-tab="gym" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.66 21.49a2 2 0 1 1-2.83-2.83l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.37-6.36a2 2 0 1 1 2.83 2.83l-1.77 1.77a2 2 0 1 1 2.83 2.83z"/><path d="m21.5 21.5-1.4-1.4M3.9 3.9 2.5 2.5"/><path d="M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z"/></svg>
+      <span data-i18n="tabGym">Training</span>
     </button>
   </nav>
 
@@ -73,10 +99,20 @@
     <form method="dialog" class="sheet-inner">
       <p id="confirm-text"></p>
       <div class="row-end">
-        <button value="cancel" class="btn">Annuler</button>
-        <button value="ok" class="btn btn-danger" id="confirm-ok">Supprimer</button>
+        <button value="cancel" class="btn" id="confirm-cancel">Cancel</button>
+        <button value="ok" class="btn btn-danger" id="confirm-ok">Delete</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Fenêtre : séance d'entraînement -->
+  <dialog id="dlg-workout" class="sheet sheet-wide">
+    <div class="sheet-inner" id="workout-body"></div>
+  </dialog>
+
+  <!-- Fenêtre : excuser un jour -->
+  <dialog id="dlg-day" class="sheet">
+    <div class="sheet-inner" id="day-body"></div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
