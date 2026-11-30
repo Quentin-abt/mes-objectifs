@@ -688,3 +688,12 @@ textarea.note { min-height: 180px; }
 .quote-list { display: grid; gap: 8px; margin-top: 12px; max-height: 50vh; overflow-y: auto; }
 .quote-row { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; align-items: start; }
 .quote-row textarea.input { min-height: 44px; resize: vertical; font-size: .92rem; }
+
+/* ---------- « No pain no gain » ---------- */
+dialog.sheet.npng-dialog { width: min(420px, calc(100vw - 32px)); margin: auto; border-radius: var(--r-lg); padding-bottom: 0; cursor: pointer; }
+dialog.sheet.npng-dialog .sheet-inner { padding: 0; }
+.npng {
+  margin: 0; padding: 44px 24px;
+  text-align: center; font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15;
+  color: var(--text); user-select: none;
+}

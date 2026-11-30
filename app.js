@@ -1859,24 +1859,15 @@ function setType(id, type) {
   else updateGoal(id, { type: 'check' });
 }
 
-/* ---------- Fenêtre : excuser un jour ---------- */
-function openExcuse(day) {
-  const reasons = ['reasonSick', 'reasonTravel', 'reasonRest', 'reasonOther'];
-  $('#day-body').innerHTML = `
-    <div class="sheet-head">
-      <h2>${t('excuseTitle')}</h2>
-      <button class="icon-btn" data-action="close-dialog" aria-label="${t('close')}">${ICON.close}</button>
-    </div>
-    <p class="muted small">${esc(formatLongDate(day))}. ${t('excuseDesc')}</p>
-    <form data-form="excuse" data-day="${day}">
-      <div class="chips">${reasons.map((r) => `<button type="button" class="chip" data-action="pick-reason" data-value="${esc(t(r))}">${t(r)}</button>`).join('')}</div>
-      <input class="input" name="raison" maxlength="80" placeholder="${t('reasonPlaceholder')}" autocomplete="off">
-      <div class="row-end">
-        <button type="button" class="btn" data-action="close-dialog">${t('cancel')}</button>
-        <button class="btn btn-primary">${t('confirm')}</button>
-      </div>
-    </form>`;
-  $('#dlg-day').showModal();
+/* ---------- Bouton « Excuser le jour » ----------
+   Pas d'excuse possible : le bouton affiche seulement « No pain no gain ».
+   Un toucher n'importe où (ou Échap) ferme le message. Les jours déjà excusés
+   auparavant peuvent toujours être « désexcusés » (bouton Annuler l'excuse). */
+function openExcuse() {
+  const dlg = $('#dlg-day');
+  $('#day-body').innerHTML = '<p class="npng" data-action="close-dialog">No pain no gain</p>';
+  dlg.classList.add('npng-dialog');
+  dlg.showModal();
 }
 
 /* ---------- Fenêtre : réglages & connexion ---------- */
