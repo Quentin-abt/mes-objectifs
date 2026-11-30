@@ -62,3 +62,8 @@ create policy "checks : mes données" on public.checks
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- ---------- Droits d'accès via l'API ----------
+-- (Déjà fait si « Grant API access to new tables automatically » est activé ; sans effet sinon.)
+grant select, insert, update, delete on public.moments, public.goals, public.checks to authenticated;
+revoke all on public.moments, public.goals, public.checks from anon;
