@@ -10,9 +10,7 @@
 --      (une coche de chaque côté le même jour = une seule coche, la plus grande
 --      valeur est gardée). Les copies déjà « supprimées » dans l'app (archivées,
 --      parfois sans moment) sont fusionnées de la même manière.
---   3. Types de séance et exercices en double : fusionnés de la même façon
---      (les séances et séries suivent).
---   4. Contraintes uniques pour que cela ne puisse plus se reproduire.
+--   3. Contraintes uniques pour que cela ne puisse plus se reproduire.
 -- Peut être relancé sans risque.
 -- =====================================================================
 begin;
@@ -41,11 +39,10 @@ create temp table _goal_map (dup_id uuid primary key, keep_id uuid not null) on 
 
 -- Fusionne les objectifs listés dans _goal_map vers l'objectif conservé.
 create function pg_temp.merge_goal_map() returns void language sql as $$
-  -- L'objectif conservé reprend la date de création la plus ancienne et le module éventuel.
+  -- L'objectif conservé reprend la date de création la plus ancienne.
   update public.goals k
-     set created_at = least(k.created_at, a.first_created),
-         module     = coalesce(k.module, a.module)
-  from (select gm.keep_id, min(d.created_at) as first_created, max(d.module) as module
+     set created_at = least(k.created_at, a.first_created)
+  from (select gm.keep_id, min(d.created_at) as first_created
           from _goal_map gm join public.goals d on d.id = gm.dup_id
          group by gm.keep_id) a
   where k.id = a.keep_id;
@@ -90,36 +87,11 @@ group by o.id
 having count(*) = 1;
 select pg_temp.merge_goal_map();
 
--- ---------- 3. Types de séance et exercices ----------
-create temp table _type_map on commit drop as
-select id as dup_id, keep_id from (
-  select x.id, first_value(x.id) over w as keep_id, row_number() over w as rn
-  from public.workout_types x
-  window w as (partition by x.user_id, lower(btrim(x.nom)) order by x.ordre, x.id)
-) r where rn > 1;
-update public.workouts w set type_id = tm.keep_id from _type_map tm where w.type_id = tm.dup_id;
-delete from public.workout_types where id in (select dup_id from _type_map);
-
-create temp table _ex_map on commit drop as
-select id as dup_id, keep_id from (
-  select e.id, first_value(e.id) over w as keep_id, row_number() over w as rn
-  from public.exercises e
-  left join lateral (select count(*) as n from public.workout_sets s where s.exercise_id = e.id) u on true
-  where e.archived_at is null
-  window w as (partition by e.user_id, lower(btrim(e.nom)) order by u.n desc, e.id)
-) r where rn > 1;
-update public.workout_sets s set exercise_id = em.keep_id from _ex_map em where s.exercise_id = em.dup_id;
-delete from public.exercises where id in (select dup_id from _ex_map);
-
--- ---------- 4. Contraintes uniques (empêchent tout nouveau doublon) ----------
+-- ---------- 3. Contraintes uniques (empêchent tout nouveau doublon) ----------
 create unique index if not exists moments_user_nom_uniq
   on public.moments (user_id, lower(btrim(nom)));
 create unique index if not exists goals_user_moment_nom_uniq
   on public.goals (user_id, moment_id, lower(btrim(nom))) where archived_at is null;
-create unique index if not exists workout_types_user_nom_uniq
-  on public.workout_types (user_id, lower(btrim(nom)));
-create unique index if not exists exercises_user_nom_uniq
-  on public.exercises (user_id, lower(btrim(nom))) where archived_at is null;
 
 commit;
 

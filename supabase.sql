@@ -201,9 +201,5 @@ create unique index if not exists moments_user_nom_uniq
   on public.moments (user_id, lower(btrim(nom)));
 create unique index if not exists goals_user_moment_nom_uniq
   on public.goals (user_id, moment_id, lower(btrim(nom))) where archived_at is null;
-create unique index if not exists workout_types_user_nom_uniq
-  on public.workout_types (user_id, lower(btrim(nom)));
-create unique index if not exists exercises_user_nom_uniq
-  on public.exercises (user_id, lower(btrim(nom))) where archived_at is null;
 
 notify pgrst, 'reload schema';
