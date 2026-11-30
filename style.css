@@ -658,3 +658,23 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 .empty-state { margin-top: 18px; }
 .empty-state h2 { font-size: 1rem; }
 .empty-state .row { margin-bottom: 0; }
+
+/* ---------- v3.4 : phrase du jour + note plus grande ---------- */
+.quote-card {
+  margin-top: 22px;
+  padding: 14px 16px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+}
+.quote-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.quote-head .icon-btn { margin: -6px -8px -6px 0; }
+.quote-text { margin: 0; font-size: 1.05rem; line-height: 1.45; font-weight: 500; color: var(--text); letter-spacing: -.005em; }
+textarea.note { min-height: 180px; }
+@media (min-width: 1024px) {
+  .day-side > .quote-card:first-child { margin-top: 22px; }
+  .day-side > .block:first-child { margin-top: 22px; }
+  textarea.note { min-height: 260px; }
+}

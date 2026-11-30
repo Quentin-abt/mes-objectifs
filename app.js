@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.3.1';
+const APP_VERSION = '3.4.0';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -208,6 +208,39 @@ const I18N = {
     emptyDesc: 'Sign in to load your goals, or start with the default goals.',
     emptyDescLocal: 'Start with the default goals, or add your own moments with Edit.',
     createDefaults: 'Create default goals', signIn: 'Sign in',
+    quoteTitle: 'Thought of the day', quoteNext: 'Another one',
+    quotes: [
+      'Small steps every day, a long way every year.',
+      'Consistency beats intensity.',
+      'You don’t need motivation, you need consistency.',
+      'Do it even when you don’t feel like it. Especially then.',
+      'One missed day is not a missed week.',
+      'What you do every day matters more than what you do once in a while.',
+      'Start small. Stay consistent. Improve.',
+      'Motivation gets you started, habit keeps you going.',
+      'Every box you check is a promise kept to yourself.',
+      'The best time to start was yesterday. The next best time is now.',
+      'Not perfect, but present.',
+      'Win the morning and the day will follow.',
+      'Consistency turns the ordinary into the extraordinary.',
+      'Don’t break the chain.',
+      'Do today what your future self will thank you for.',
+      'Progress means doing a little better than yesterday.',
+      'Results follow habits.',
+      'Focus on the process, the results will come.',
+      'Ten minutes is always better than zero.',
+      'Your future is built in today’s small decisions.',
+      'Today’s effort is tomorrow’s strength.',
+      'Be stronger than your excuses.',
+      'One habit at a time.',
+      'Today’s struggle is tomorrow’s habit.',
+      'Nothing changes if nothing changes.',
+      'You will never regret having done it.',
+      'After a slip, simply get back to the plan.',
+      'Progress, not perfection.',
+      'Every day is a new chance to stay on track.',
+      'Keep it simple, do it often.',
+    ],
     weekRateLabel: (n) => `Completion rate · week ${n}`, vsPrevWeek: (d) => `${d} pts vs previous week`, vsPrevWeekPartial: (d) => `${d} pts vs same days last week`, noPrevWeek: 'No data for the previous week',
     perfectDays: 'Days at 100%', excusedShort: 'Exc.', weekAtGlance: 'The 7 days', trend8: 'Trend · last 8 weeks',
     weekShort: 'W', weekShortRate: 'Week', upcomingWeek: 'Coming up this week', weekPlanning: 'Planning',
@@ -300,6 +333,39 @@ const I18N = {
     emptyDesc: 'Connectez-vous pour récupérer vos objectifs, ou commencez avec les objectifs par défaut.',
     emptyDescLocal: 'Commencez avec les objectifs par défaut, ou ajoutez vos propres moments avec Modifier.',
     createDefaults: 'Créer les objectifs par défaut', signIn: 'Se connecter',
+    quoteTitle: 'Phrase du jour', quoteNext: 'Une autre',
+    quotes: [
+      'Petit pas chaque jour, grand chemin chaque année.',
+      'La régularité bat l’intensité.',
+      'Tu n’as pas besoin d’être motivé, tu as besoin d’être régulier.',
+      'Fais-le même sans envie. Surtout sans envie.',
+      'Un jour raté n’est pas une semaine ratée.',
+      'Ce que tu fais chaque jour compte plus que ce que tu fais de temps en temps.',
+      'Commence petit. Reste constant. Progresse.',
+      'La motivation te fait démarrer, l’habitude te fait continuer.',
+      'Chaque case cochée est une promesse tenue envers toi-même.',
+      'Le meilleur moment pour commencer, c’était hier. Le deuxième meilleur, c’est maintenant.',
+      'Pas parfait, mais présent.',
+      'Gagne ta matinée, la journée suivra.',
+      'La constance transforme l’ordinaire en extraordinaire.',
+      'Ne casse pas la chaîne.',
+      'Fais aujourd’hui ce que ton futur toi te remerciera d’avoir fait.',
+      'Progresser, c’est faire un peu mieux qu’hier.',
+      'Les résultats suivent les habitudes.',
+      'Concentre-toi sur le processus, les résultats viendront.',
+      'Dix minutes valent toujours mieux que zéro.',
+      'Ton avenir se construit dans les petites décisions du jour.',
+      'L’effort d’aujourd’hui est la force de demain.',
+      'Sois plus fort que tes excuses.',
+      'Une habitude à la fois.',
+      'La difficulté d’aujourd’hui est l’habitude de demain.',
+      'Rien ne change si tu ne changes rien.',
+      'Tu ne regretteras jamais de l’avoir fait.',
+      'Après un écart, reviens simplement au plan.',
+      'Le progrès, pas la perfection.',
+      'Chaque jour est une nouvelle chance de tenir le cap.',
+      'Fais simple, fais souvent.',
+    ],
     weekRateLabel: (n) => `Taux de réalisation · semaine ${n}`, vsPrevWeek: (d) => `${d} pts vs semaine précédente`, vsPrevWeekPartial: (d) => `${d} pts vs mêmes jours la semaine précédente`, noPrevWeek: 'Pas de données la semaine précédente',
     perfectDays: 'Jours à 100 %', excusedShort: 'Exc.', weekAtGlance: 'Les 7 jours', trend8: 'Tendance · 8 dernières semaines',
     weekShort: 'S', weekShortRate: 'Sem.', upcomingWeek: 'À venir cette semaine', weekPlanning: 'Planification',
@@ -1182,7 +1248,8 @@ const ui = {
   tab: 'day',
   goalSheet: null,
   focusAdd: false,
-  addingTaskDay: null,   // jour dont le champ « tâche » est ouvert (vue Semaine)
+  addingTaskDay: null,
+  quoteShift: 0,         // décalage de la phrase du jour (bouton « Une autre »)   // jour dont le champ « tâche » est ouvert (vue Semaine)
 };
 
 /**
@@ -1267,6 +1334,7 @@ const ICON = {
   pencil: svg('<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 1.75),
   close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  refresh: svg('<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>', 1.75),
   pause: svg('<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>', 1.75),
 };
 
@@ -1405,10 +1473,11 @@ function renderToday() {
 
   // Colonne de droite (sur PC) : tâches + note du jour
   html += `</div><aside class="day-side">`;
+  html += renderQuote(day);
   html += renderTasksBlock(day);
   html += `<section class="block">
     <div class="block-head"><label class="label" for="note-input">${t('note')}</label></div>
-    <textarea id="note-input" class="input note" data-note-day="${day}" maxlength="280" rows="3" placeholder="${t('notePlaceholder')}">${esc(info?.note || '')}</textarea>
+    <textarea id="note-input" class="input note" data-note-day="${day}" maxlength="2000" rows="8" placeholder="${t('notePlaceholder')}">${esc(info?.note || '')}</textarea>
   </section>`;
   html += `</aside></div>`;
 
@@ -1478,6 +1547,23 @@ function renderAddGoal(mid) {
     </form>`;
   }
   return `<button class="add-btn" data-action="add-goal" data-moment="${mid}">${ICON.plus}${t('add')}</button>`;
+}
+
+/**
+ * Phrase motivante du jour : choisie selon la date (la même toute la journée,
+ * sur tous les appareils) ; « Une autre » passe à la suivante.
+ */
+function renderQuote(day) {
+  const list = t('quotes');
+  const n = Math.floor(parseDk(day).getTime() / 86400000);
+  const q = list[(((n + ui.quoteShift) % list.length) + list.length) % list.length];
+  return `<section class="quote-card" aria-live="polite">
+    <div class="quote-head">
+      <span class="label">${t('quoteTitle')}</span>
+      <button class="icon-btn sm" data-action="next-quote" aria-label="${t('quoteNext')}" title="${t('quoteNext')}">${ICON.refresh}</button>
+    </div>
+    <blockquote class="quote-text">${esc(q)}</blockquote>
+  </section>`;
 }
 
 /* ---------- Écran 2 : Calendrier (heatmap) ---------- */
@@ -2232,6 +2318,7 @@ document.addEventListener('click', async (e) => {
     case 'this-month': { const n = new Date(); ui.month = { y: n.getFullYear(), m: n.getMonth() }; render(); break; }
 
     case 'tab': setTab(btn.dataset.tab); break;
+    case 'next-quote': ui.quoteShift++; renderToday(); break;
 
     // Planification
     case 'task-toggle': toggleTask(id); break;
