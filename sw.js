@@ -7,7 +7,7 @@
    - Les appels à Supabase ne sont jamais mis en cache.
    Pensez à changer CACHE_VERSION quand vous modifiez l'app.
    ===================================================================== */
-const CACHE_VERSION = 'mes-objectifs-v10';
+const CACHE_VERSION = 'mes-objectifs-v11';
 const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js';
 const ASSETS = [
   './',
@@ -49,7 +49,8 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const fresh = await fetch(req);
+        // Sans passer par le cache HTTP du navigateur (GitHub Pages le garde ~10 min).
+        const fresh = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
         const cache = await caches.open(CACHE_VERSION);
         cache.put('./index.html', fresh.clone());
         return fresh;

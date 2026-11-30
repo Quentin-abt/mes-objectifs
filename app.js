@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.3.1';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -1207,8 +1207,32 @@ function render(opts = {}) {
   if (!opts.background && $('#dlg-settings').open) renderSettings();
 }
 
+/* Onglets construits par le code (et non lus dans index.html) : si le navigateur
+   garde quelques minutes une ancienne page en cache, la navigation reste juste. */
+const TAB_ICONS = {
+  day: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/>',
+  week: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8.5 9v11M15.5 9v11"/>',
+  month: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
+};
+const TAB_LABEL = { day: 'tabDay', week: 'tabWeek', month: 'tabMonth' };
+
+function renderNav() {
+  const on = (tab) => (tab === ui.tab ? ' active on" aria-current="page' : '');
+  const desk = $('.desk-nav');
+  if (desk) {
+    desk.innerHTML = TABS.map((tab) => `<button data-action="tab" data-tab="${tab}" class="${on(tab)}">${t(TAB_LABEL[tab])}</button>`).join('');
+  }
+  const bar = $('.tabbar');
+  if (bar) {
+    bar.innerHTML = TABS.map((tab) => `<button data-action="tab" data-tab="${tab}" class="tab${on(tab)}">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${TAB_ICONS[tab]}</svg>
+      <span>${t(TAB_LABEL[tab])}</span></button>`).join('');
+  }
+}
+
 /** Textes fixes de la page (titre, onglets, sélecteur de langue). */
 function renderChrome() {
+  renderNav();
   document.documentElement.lang = LANG;
   document.title = t('appName');
   $('#brand-name').textContent = t('appName');
@@ -2133,6 +2157,7 @@ function setTab(tab) {
   if (!TABS.includes(tab)) tab = 'day';
   ui.tab = tab;
   document.body.dataset.tab = tab;
+  renderNav();
   document.querySelectorAll('[data-action="tab"]').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('active', on);
@@ -2330,6 +2355,15 @@ window.addEventListener('online', () => { if (session) syncNow(); });
 window.addEventListener('offline', () => { if (session) setSyncStatus('offline', 'stOffline'); });
 
 /* ---------- Démarrage ---------- */
+// Page HTML ancienne (cache) : on ajoute les conteneurs qui manqueraient.
+for (const id of ['view-today', 'view-week', 'view-calendar', 'view-stats']) {
+  if (!document.getElementById(id)) {
+    const sec = document.createElement('section');
+    sec.id = id; sec.className = 'view';
+    $('#app').appendChild(sec);
+  }
+}
+if (!$('.desk-nav')) { const n = document.createElement('nav'); n.className = 'desk-nav segmented'; $('.topbar .brand').after(n); }
 applyTheme();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (THEME === 'system') applyTheme(); });
 saveState();
