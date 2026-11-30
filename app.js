@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.5.0';
+const APP_VERSION = '3.7.0';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -209,6 +209,9 @@ const I18N = {
     emptyDescLocal: 'Start with the default goals, or add your own moments with Edit.',
     createDefaults: 'Create default goals', signIn: 'Sign in',
     quoteTitle: 'Thought of the day', quoteNext: 'Another one',
+    accentColor: 'Accent colour', accent_green: 'Green', accent_blue: 'Blue', accent_violet: 'Violet', accent_graphite: 'Graphite',
+    agenda: 'Schedule', agendaHint: 'Tap an hour to add an event.', addAt: (h) => `Add an event at ${h}`, startTime: 'Start', endTime: 'End',
+    dayComplete: 'Day complete', weekStrip: 'This week', under100: 'Under 100%', stNotDone: 'Not done',
     myQuotes: 'My quotes', manageQuotes: 'Manage my quotes', editQuotes: 'Edit my quotes',
     quotesDesc: 'One of your quotes is shown each day in the Day view, the same on all your devices.',
     quotePlaceholder: 'New quote…', addQuote: 'Add', noQuotes: 'No quotes yet.',
@@ -308,6 +311,9 @@ const I18N = {
     emptyDescLocal: 'Commencez avec les objectifs par défaut, ou ajoutez vos propres moments avec Modifier.',
     createDefaults: 'Créer les objectifs par défaut', signIn: 'Se connecter',
     quoteTitle: 'Phrase du jour', quoteNext: 'Une autre',
+    accentColor: 'Couleur d’accent', accent_green: 'Vert', accent_blue: 'Bleu', accent_violet: 'Violet', accent_graphite: 'Graphite',
+    agenda: 'Agenda', agendaHint: 'Touchez une heure pour ajouter un événement.', addAt: (h) => `Ajouter un événement à ${h}`, startTime: 'Début', endTime: 'Fin',
+    dayComplete: 'Journée complète', weekStrip: 'Cette semaine', under100: 'Moins de 100 %', stNotDone: 'Pas fait',
     myQuotes: 'Mes phrases', manageQuotes: 'Gérer mes phrases', editQuotes: 'Modifier mes phrases',
     quotesDesc: 'Chaque jour, une de vos phrases s’affiche dans la vue Jour (la même sur tous vos appareils).',
     quotePlaceholder: 'Nouvelle phrase…', addQuote: 'Ajouter', noQuotes: 'Aucune phrase pour l’instant.',
@@ -344,8 +350,24 @@ let THEME = (() => {
 })();
 
 /** Applique le thème (attribut data-theme sur <html> + couleur de la barre système). */
+const ACCENT_KEY = 'mes-objectifs:accent';
+const ACCENTS = ['green', 'blue', 'violet', 'graphite'];
+let ACCENT = (() => {
+  try { const v = localStorage.getItem(ACCENT_KEY); if (ACCENTS.includes(v)) return v; } catch (e) { /* stockage indisponible */ }
+  return 'green';
+})();
+
+function setAccent(v) {
+  if (!ACCENTS.includes(v)) return;
+  ACCENT = v;
+  try { localStorage.setItem(ACCENT_KEY, v); } catch (e) { /* stockage indisponible */ }
+  applyTheme();
+  render();
+}
+
 function applyTheme() {
   document.documentElement.dataset.theme = THEME;
+  document.documentElement.dataset.accent = ACCENT;
   const dark = THEME === 'dark' || (THEME === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#181a1e' : '#f4f5f7');
 }
@@ -582,13 +604,8 @@ function dayLevel(day) {
   const { score, total, excused } = dayStats(day);
   if (excused) return 'excused';
   if (!total) return 'none';
-  const r = score / total;
-  if (r <= EPS) return 'l0';
-  if (r < 0.25) return 'l1';
-  if (r < 0.5) return 'l2';
-  if (r < 0.75) return 'l3';
-  if (r < 1 - EPS) return 'l4';
-  return 'l5';
+  // Deux états seulement : tous les objectifs réalisés (couleur d'accent) ou non (neutre).
+  return score >= total - EPS ? 'l5' : 'l0';
 }
 
 /** Progression hebdomadaire d'un objectif « X fois par semaine » (semaine du jour donné). */
@@ -953,7 +970,8 @@ const SYNC_TABLES = [
   { name: 'goals', cols: ['id', 'moment_id', 'nom', 'ordre', 'type', 'cible', 'unite', 'jours_actifs', 'fois_semaine', 'created_at', 'archived_at'], nullableFk: 'moment_id' },
   { name: 'checks', cols: ['date', 'goal_id', 'checked', 'valeur'], conflict: 'user_id,date,goal_id' },
   { name: 'days', cols: ['date', 'excuse', 'raison', 'note'], conflict: 'user_id,date' },
-  { name: 'tasks', cols: ['id', 'date', 'titre', 'heure', 'done', 'ordre', 'created_at'] },
+  // heure_fin : colonne facultative (script SQL v6) ; sans elle, les tâches se synchronisent sans l'heure de fin.
+  { name: 'tasks', cols: ['id', 'date', 'titre', 'heure', 'heure_fin', 'done', 'ordre', 'created_at'], optionalCols: ['heure_fin'] },
   // « optional » : si la table n'existe pas encore (script SQL v5 pas lancé), le reste se
   // synchronise normalement et les phrases attendent sur l'appareil.
   { name: 'phrases', cols: ['id', 'texte', 'ordre', 'created_at'], optional: true },
@@ -1014,11 +1032,27 @@ function toRow(op, uid) {
  * suppression faite sur un autre appareil), on réessaie ligne par ligne et
  * on corrige / ignore les lignes impossibles pour ne jamais bloquer la file.
  */
+/** Colonnes facultatives absentes côté serveur (script SQL pas encore lancé). */
+const missingCols = new Set();
+const stripMissing = (table, row) => {
+  const out = { ...row };
+  for (const c of TABLE[table].optionalCols || []) if (missingCols.has(`${table}.${c}`)) delete out[c];
+  return out;
+};
+
 async function sendBatch(table, rows) {
   if (!rows.length) return;
-  const { conflict, nullableFk } = TABLE[table];
+  const { conflict, nullableFk, optionalCols } = TABLE[table];
   const opts = conflict ? { onConflict: conflict } : undefined;
-  const { error } = await sb.from(table).upsert(rows, opts);
+  rows = rows.map((r) => stripMissing(table, r));
+  let { error } = await sb.from(table).upsert(rows, opts);
+  // Colonne facultative inconnue de la base : on la retire et on réessaie.
+  if (error && optionalCols && (error.code === 'PGRST204' || error.code === '42703')) {
+    for (const c of optionalCols) if (String(error.message || '').includes(c)) missingCols.add(`${table}.${c}`);
+    if (!optionalCols.some((c) => missingCols.has(`${table}.${c}`))) optionalCols.forEach((c) => missingCols.add(`${table}.${c}`));
+    rows = rows.map((r) => stripMissing(table, r));
+    ({ error } = await sb.from(table).upsert(rows, opts));
+  }
   if (!error) return;
   if (!isDbError(error) || isSchemaError(error)) throw error;
   for (const row of rows) {
@@ -1371,9 +1405,10 @@ function renderToday() {
         <div class="summary-sub">${st.total ? t('plannedGoals', st.total) : t('noGoalsToday')} · ${t('futureLocked')}</div>
       </div>`;
   } else {
-    summary = `<div class="summary">
-        <div class="summary-top"><span class="label">${t('dailyCompletion')}</span><span class="summary-val">${st.total ? pct : '—'}${st.total ? '<small>%</small>' : ''}</span></div>
-        <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    const complete = st.total && st.score >= st.total - EPS;
+    summary = `<div class="summary ${complete ? 'complete' : ''}">
+        <div class="summary-top"><span class="label">${complete ? `${ICON.check}${t('dayComplete')}` : t('dailyCompletion')}</span><span class="summary-val">${st.total ? pct : '—'}${st.total ? '<small>%</small>' : ''}</span></div>
+        ${segmentBar(day, pct)}
         <div class="summary-sub">${st.total ? `${t('dayCount', st.full, st.total)} · ${pct} %` : t('noGoalsToday')}</div>
       </div>`;
   }
@@ -1387,6 +1422,7 @@ function renderToday() {
       </div>
       <button class="icon-btn" data-action="next-day" aria-label="${t('nextDay')}">${ICON.right}</button>
     </div>
+    ${renderWeekStrip(day)}
     <div class="day-layout">
     <div class="day-main">
     ${summary}
@@ -1449,6 +1485,7 @@ function renderToday() {
   // Colonne de droite (sur PC) : tâches + note du jour
   html += `</div><aside class="day-side">`;
   html += renderQuote(day);
+  html += renderAgenda(day);
   html += renderTasksBlock(day);
   html += `<section class="block">
     <div class="block-head"><label class="label" for="note-input">${t('note')}</label></div>
@@ -1457,6 +1494,7 @@ function renderToday() {
   html += `</aside></div>`;
 
   $('#view-today').innerHTML = html;
+  focusAgenda();
 
   if (ui.focusAdd) {
     ui.focusAdd = false;
@@ -1621,6 +1659,40 @@ function renderQuotes() {
     <div class="row-end"><button class="btn btn-primary" data-action="close-dialog">${t('ok')}</button></div>`;
 }
 
+/**
+ * Barre de progression segmentée : un segment par objectif du jour,
+ * rempli selon son avancement (prorata pour les objectifs chiffrés).
+ * Au-delà de 16 objectifs, barre continue classique.
+ */
+function segmentBar(day, pct) {
+  const goals = state.goals.filter((g) => goalActiveOn(g, day))
+    .sort((a, b) => (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
+  const aria = `role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"`;
+  if (!goals.length || goals.length > 16) return `<div class="bar" ${aria}><span style="width:${pct}%"></span></div>`;
+  return `<div class="segbar" ${aria}>${goals.map((g) => {
+    const f = fracOf(g, day);
+    return `<span class="seg ${f >= 1 - EPS ? 'full' : ''}" title="${esc(g.nom)}"><i style="width:${Math.round(f * 100)}%"></i></span>`;
+  }).join('')}</div>`;
+}
+
+/** Bande de la semaine (vue Jour) : 7 pastilles colorées selon le %, toucher = changer de jour. */
+function renderWeekStrip(day) {
+  const start = weekStart(day);
+  const today = todayKey();
+  const letters = t('dayLetters');
+  return `<nav class="week-strip" aria-label="${t('weekStrip')}">${Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(start, i);
+    const lvl = dayLevel(d);
+    const s = lvl === 'future' || lvl === 'none' || lvl === 'excused' ? null : dayStats(d);
+    const label = `${formatLongDate(d)}${s ? ` — ${Math.round((s.score / s.total) * 100)}%` : ''}`;
+    return `<button class="ws-day ${d === day ? 'selected' : ''} ${d === today ? 'today' : ''}" data-action="open-day" data-day="${d}" aria-label="${esc(label)}" ${d === day ? 'aria-current="date"' : ''}>
+      <span class="ws-letter">${letters[i]}</span>
+      <span class="ws-num tnum">${parseDk(d).getDate()}</span>
+      <span class="ws-dot lvl-${lvl}"></span>
+    </button>`;
+  }).join('')}</nav>`;
+}
+
 /* ---------- Écran 2 : Calendrier (heatmap) ---------- */
 function renderCalendar() {
   const { y, m } = ui.month;
@@ -1656,9 +1728,8 @@ function renderCalendar() {
     <div class="card">
       <div class="cal-grid">${cells}</div>
       <div class="legend">
-        <span class="legend-scale">${t('less')}
-          <i class="lvl-l0"></i><i class="lvl-l1"></i><i class="lvl-l2"></i><i class="lvl-l3"></i><i class="lvl-l4"></i><i class="lvl-l5"></i>
-        ${t('more')}</span>
+        <span><i class="lvl-l5"></i>100 %</span>
+        <span><i class="lvl-l0"></i>${t('under100')}</span>
         <span><i class="lvl-excused"></i>${t('excused')}</span>
         <span><i class="lvl-plan"></i>${t('tasks')}</span>
       </div>
@@ -1860,12 +1931,12 @@ function setType(id, type) {
 }
 
 /* ---------- Bouton « Excuser le jour » ----------
-   Pas d'excuse possible : le bouton affiche seulement « No pain no gain ».
+   Pas d'excuse possible : le bouton affiche seulement « No excuse. Get back to work. ».
    Un toucher n'importe où (ou Échap) ferme le message. Les jours déjà excusés
    auparavant peuvent toujours être « désexcusés » (bouton Annuler l'excuse). */
 function openExcuse() {
   const dlg = $('#dlg-day');
-  $('#day-body').innerHTML = '<p class="npng" data-action="close-dialog">No pain no gain</p>';
+  $('#day-body').innerHTML = '<p class="npng" data-action="close-dialog">No excuse.<br>Get back to work.</p>';
   dlg.classList.add('npng-dialog');
   dlg.showModal();
 }
@@ -1921,6 +1992,11 @@ function renderSettings() {
     <h3 class="section-title">${t('theme')}</h3>
     <div class="segmented" role="group" aria-label="${t('theme')}">
       ${['light', 'dark', 'system'].map((v) => `<button data-action="theme" data-value="${v}" class="${THEME === v ? 'on' : ''}">${t('theme' + capitalize(v))}</button>`).join('')}
+    </div>
+    <h3 class="section-title">${t('accentColor')}</h3>
+    <div class="accent-picker" role="group" aria-label="${t('accentColor')}">
+      ${ACCENTS.map((v) => `<button data-action="accent" data-value="${v}" class="accent-opt ${ACCENT === v ? 'on' : ''}" aria-pressed="${ACCENT === v}">
+        <span class="swatch sw-${v}"></span>${t('accent_' + v)}</button>`).join('')}
     </div>
     <h3 class="section-title">${t('myQuotes')}</h3>
     <div class="row">
@@ -1984,10 +2060,12 @@ async function verifyCode(input) {
 const tasksOf = (day) => state.tasks.filter((x) => x.date === day).sort((a, b) =>
   (a.heure || '99:99').localeCompare(b.heure || '99:99') || a.ordre - b.ordre || (a.created_at || '').localeCompare(b.created_at || ''));
 
-function addTask(day, titre, heure) {
+function addTask(day, titre, heure, fin) {
   titre = titre.trim();
   if (!titre) return;
-  const x = { id: uuid(), date: day, titre, heure: heure || null, done: false, ordre: tasksOf(day).length, created_at: new Date().toISOString() };
+  heure = heure || null;
+  fin = heure && fin && fin > heure ? fin : null; // fin facultative, après le début
+  const x = { id: uuid(), date: day, titre, heure, heure_fin: fin, done: false, ordre: tasksOf(day).length, created_at: new Date().toISOString() };
   state.tasks.push(x);
   queue('tasks', 'upsert', x);
   commit();
@@ -2012,7 +2090,7 @@ function taskRow(x, compact = false) {
   return `<li class="task ${x.done ? 'done' : ''}">
     <button class="task-check" data-action="task-toggle" data-id="${x.id}" role="checkbox" aria-checked="${x.done}">
       <span class="box">${ICON.check}</span>
-      ${x.heure ? `<span class="task-time tnum">${esc(x.heure)}</span>` : ''}
+      ${x.heure ? `<span class="task-time tnum">${esc(x.heure)}${x.heure_fin ? `–${esc(x.heure_fin)}` : ''}</span>` : ''}
       <span class="task-title">${esc(x.titre)}</span>
     </button>
     ${compact ? '' : `<button class="icon-btn sm row-action" data-action="task-delete" data-id="${x.id}" aria-label="${t('deleteTask')}">${ICON.close}</button>`}
@@ -2025,12 +2103,81 @@ function renderTasksBlock(day) {
   return `<section class="block">
     <div class="block-head"><span class="label">${t('tasks')}</span>${list.length ? `<span class="muted small tnum">${t('tasksDone', done, list.length)}</span>` : ''}</div>
     ${list.length ? `<ul class="tasks">${list.map((x) => taskRow(x)).join('')}</ul>` : ''}
-    <form class="add-form task-form" data-form="add-task" data-day="${day}">
+    <form class="task-form" data-form="add-task" data-day="${day}">
       <input class="input" name="titre" placeholder="${t('taskPlaceholder')}" maxlength="120" autocomplete="off" enterkeyhint="done">
-      <input class="input time" name="heure" type="time" aria-label="${t('time')}">
-      <button class="btn">${t('addTask')}</button>
+      <div class="task-times">
+        <label><span class="label">${t('startTime')}</span><input class="input time" name="heure" type="time"></label>
+        <label><span class="label">${t('endTime')}</span><input class="input time" name="fin" type="time"></label>
+        <button class="btn">${t('addTask')}</button>
+      </div>
     </form>
   </section>`;
+}
+
+/* ---------- Agenda de la journée ---------- */
+const AG_HOUR = 44; // hauteur d'une heure (px)
+const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + (m || 0); };
+const fromMin = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+
+/**
+ * Frise horaire du jour : chaque tâche avec une heure est placée à son moment
+ * (hauteur = durée si une heure de fin est indiquée). Les événements qui se
+ * chevauchent sont mis côte à côte. Toucher une heure prépare l'ajout.
+ */
+function renderAgenda(day) {
+  const timed = tasksOf(day).filter((x) => x.heure).map((x) => {
+    const start = toMin(x.heure);
+    const end = x.heure_fin ? Math.max(toMin(x.heure_fin), start + 15) : start + 30;
+    return { x, start, end, open: !x.heure_fin };
+  }).sort((a, b) => a.start - b.start || b.end - a.end);
+
+  // Plage affichée : 7 h – 22 h, élargie si besoin.
+  let startH = 7, endH = 22;
+  for (const e of timed) { startH = Math.min(startH, Math.floor(e.start / 60)); endH = Math.max(endH, Math.ceil(e.end / 60)); }
+  endH = Math.min(24, Math.max(endH, startH + 1));
+  const top = (m) => ((m - startH * 60) / 60) * AG_HOUR;
+
+  // Placement en colonnes des événements qui se chevauchent.
+  const cols = []; let cluster = []; let clusterEnd = -1;
+  const flush = () => { const n = Math.max(...cluster.map((e) => e.col)) + 1; cluster.forEach((e) => { e.cols = n; }); cluster = []; };
+  for (const e of timed) {
+    if (cluster.length && e.start >= clusterEnd) { flush(); cols.length = 0; }
+    let c = cols.findIndex((endM) => endM <= e.start);
+    if (c === -1) { c = cols.length; cols.push(e.end); } else cols[c] = e.end;
+    e.col = c; cluster.push(e); clusterEnd = Math.max(clusterEnd, e.end);
+  }
+  if (cluster.length) flush();
+
+  let html = '';
+  for (let h = startH; h < endH; h++) {
+    html += `<button class="ag-hour" data-action="ag-slot" data-time="${fromMin(h * 60)}" style="top:${top(h * 60)}px;height:${AG_HOUR}px" aria-label="${t('addAt', fromMin(h * 60))}">
+      <span class="ag-label tnum">${fromMin(h * 60)}</span></button>`;
+  }
+  for (const e of timed) {
+    const h = Math.max(top(e.end) - top(e.start), 22);
+    const range = `${e.x.heure}${e.x.heure_fin ? `–${e.x.heure_fin}` : ''}`;
+    html += `<button class="ag-event ${e.x.done ? 'done' : ''} ${h < 34 ? 'short' : ''}" data-action="task-toggle" data-id="${e.x.id}"
+      style="top:${top(e.start) + 1}px;height:${h - 2}px;--col:${e.col};--cols:${e.cols}" title="${esc(range)} · ${esc(e.x.titre)}" aria-pressed="${e.x.done}">
+      <span class="ag-time tnum">${esc(range)}</span><span class="ag-title">${esc(e.x.titre)}</span></button>`;
+  }
+  // Ligne de l'heure actuelle
+  if (day === todayKey()) {
+    const now = new Date(); const m = now.getHours() * 60 + now.getMinutes();
+    if (m >= startH * 60 && m <= endH * 60) html += `<div class="ag-now" style="top:${top(m)}px"></div>`;
+  }
+  const focusM = timed.length ? timed[0].start : (day === todayKey() ? new Date().getHours() * 60 : 8 * 60);
+  return `<section class="block">
+    <div class="block-head"><span class="label">${t('agenda')}</span>${timed.length ? '' : `<span class="muted small">${t('agendaHint')}</span>`}</div>
+    <div class="agenda-scroll" data-focus="${Math.max(0, top(focusM) - AG_HOUR)}">
+      <div class="agenda" style="height:${(endH - startH) * AG_HOUR}px">${html}</div>
+    </div>
+  </section>`;
+}
+
+/** Fait défiler l'agenda jusqu'au premier événement (ou l'heure actuelle). */
+function focusAgenda() {
+  const el = $('#view-today .agenda-scroll');
+  if (el) el.scrollTop = Number(el.dataset.focus) || 0;
 }
 
 /** Numéro de semaine ISO 8601. */
@@ -2043,15 +2190,10 @@ function isoWeek(day) {
 
 /* ---------- Vue Semaine : bilan hebdomadaire ---------- */
 
-/** Niveau de couleur (mêmes paliers que le calendrier) pour un taux 0–1. */
+/** Couleur d'un taux 0–1 (comme le calendrier : accent à 100 %, neutre sinon). */
 function rateLevel(r) {
   if (r == null) return 'none';
-  if (r <= EPS) return 'l0';
-  if (r < 0.25) return 'l1';
-  if (r < 0.5) return 'l2';
-  if (r < 0.75) return 'l3';
-  if (r < 1 - EPS) return 'l4';
-  return 'l5';
+  return r >= 1 - EPS ? 'l5' : 'l0'; // couleur seulement à 100 %
 }
 
 /**
@@ -2265,8 +2407,7 @@ function renderWeek() {
         </div>
         <div class="wg-legend">
           <span><i class="wg-cell c-done"></i>${t('stDone')}</span>
-          <span><i class="wg-cell c-partial"></i>${t('stPartial')}</span>
-          <span><i class="wg-cell c-missed"></i>${t('stMissed')}</span>
+          <span><i class="wg-cell c-missed"></i>${t('stNotDone')}</span>
           <span><i class="wg-cell c-excused"></i>${t('excused')}</span>
           <span><i class="wg-cell c-off"></i>${t('stOff')}</span>
         </div>
@@ -2370,6 +2511,17 @@ document.addEventListener('click', async (e) => {
 
     case 'tab': setTab(btn.dataset.tab); break;
     case 'next-quote': ui.quoteShift++; renderToday(); break;
+    case 'ag-slot': {
+      // Prépare l'ajout d'un événement à cette heure (durée proposée : 1 h).
+      const form = $('#view-today .task-form');
+      if (form) {
+        form.heure.value = btn.dataset.time;
+        if (form.fin) form.fin.value = fromMin(Math.min(toMin(btn.dataset.time) + 60, 23 * 60 + 59));
+        form.titre.focus();
+        form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+      break;
+    }
     case 'open-quotes': if ($('#dlg-settings').open) $('#dlg-settings').close(); openQuotes(); break;
     case 'quote-delete': deletePhrase(id); break;
 
@@ -2383,6 +2535,7 @@ document.addEventListener('click', async (e) => {
 
     case 'lang': setLang(btn.dataset.lang); break;
     case 'theme': setTheme(value); break;
+    case 'accent': setAccent(value); break;
     case 'seed-defaults': if (seedIfEmpty()) commit(); break;
     case 'continue-local': $('#dlg-settings').close(); if (seedIfEmpty()) commit(); break;
     case 'open-settings': openSettings(); break;
@@ -2420,7 +2573,7 @@ document.addEventListener('submit', (e) => {
     const titre = form.titre.value;
     if (!titre.trim()) { ui.addingTaskDay = null; render(); return; }
     ui.addingTaskDay = null;
-    addTask(form.dataset.day, titre, form.heure.value);
+    addTask(form.dataset.day, titre, form.heure.value, form.fin?.value);
     if (form.closest('#view-today')) $('#view-today .task-form input[name=titre]')?.focus();
   } else if (kind === 'add-quote') {
     addPhrase(form.texte.value);
