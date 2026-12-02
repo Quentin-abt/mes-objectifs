@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.9.0';
+const APP_VERSION = '3.9.1';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -2138,7 +2138,7 @@ function renderTasksBlock(day) {
 }
 
 /* ---------- Agenda de la journée ---------- */
-const AG_HOUR = 44; // hauteur d'une heure (px)
+const AG_HOUR = 30; // hauteur d'une heure (px) : 5 h – minuit tient d'un seul coup d'œil
 const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + (m || 0); };
 const fromMin = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 
@@ -2154,8 +2154,8 @@ function renderAgenda(day) {
     return { x, start, end, open: !x.heure_fin };
   }).sort((a, b) => a.start - b.start || b.end - a.end);
 
-  // Plage affichée : 7 h – 22 h, élargie si besoin.
-  let startH = 7, endH = 22;
+  // Plage affichée : 5 h – minuit (plus tôt seulement si un événement commence avant 5 h).
+  let startH = 5, endH = 24;
   for (const e of timed) { startH = Math.min(startH, Math.floor(e.start / 60)); endH = Math.max(endH, Math.ceil(e.end / 60)); }
   endH = Math.min(24, Math.max(endH, startH + 1));
   const top = (m) => ((m - startH * 60) / 60) * AG_HOUR;
@@ -2176,6 +2176,8 @@ function renderAgenda(day) {
     html += `<button class="ag-hour" data-action="ag-slot" data-time="${fromMin(h * 60)}" style="top:${top(h * 60)}px;height:${AG_HOUR}px" aria-label="${t('addAt', fromMin(h * 60))}">
       <span class="ag-label tnum">${fromMin(h * 60)}</span></button>`;
   }
+  // Repère de fin (minuit)
+  html += `<span class="ag-label ag-end tnum" style="top:${top(endH * 60) - 7}px">${fromMin(endH * 60)}</span>`;
   for (const e of timed) {
     const h = Math.max(top(e.end) - top(e.start), 22);
     const range = `${e.x.heure}${e.x.heure_fin ? `–${e.x.heure_fin}` : ''}`;
