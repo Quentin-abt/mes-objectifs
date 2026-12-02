@@ -1045,3 +1045,7 @@ body:has(.drag-ghost) { user-select: none; cursor: grabbing; }
   .task-form .input.time::-webkit-date-and-time-value { text-align: left; min-height: 26px; }
   .task-form .input.time::-webkit-calendar-picker-indicator { opacity: 0; }
 }
+
+/* ---------- v4.3.2 : le message ne passe plus sous la barre du chrono ---------- */
+body.has-timer > .toast { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 72px); }
+@media (min-width: 1024px) { body.has-timer > .toast { bottom: 80px; } }
