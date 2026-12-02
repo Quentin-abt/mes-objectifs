@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.9.1';
+const APP_VERSION = '4.3.1';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -144,9 +144,9 @@ const I18N = {
     addedFromToday: 'Goal added. It counts from today.',
     addedFromDay: (d) => `Goal added. It counts from ${d}.`,
     startDate: 'Starts on', startDateDesc: 'The goal counts from this day. Pick an earlier date to catch up on days you forgot.',
-    goalDeleted: 'Goal deleted. History is kept.',
-    confirmDeleteGoal: (n) => `Delete “${n}”?\nIt is removed from today onward. Past history and statistics are kept.`,
-    confirmDeleteMoment: (n, c) => (c ? `Delete the moment “${n}”?\nIts ${c} goal(s) will be archived. History is kept.` : `Delete the moment “${n}”?`),
+    goalDeleted: 'Goal deleted.',
+    confirmDeleteGoal: (n) => `Delete “${n}”?\nIt is removed from every day, past days included, and no longer counts in your percentages.`,
+    confirmDeleteMoment: (n, c) => (c ? `Delete the moment “${n}”?\nIts ${c} goal(s) will be deleted too.` : `Delete the moment “${n}”?`),
     delete: 'Delete',
     note: 'Note', notePlaceholder: 'Short note about the day',
     perWeek: (x) => `${x}× per week`, thisWeek: (d, x) => `${d}/${x} this week`,
@@ -229,7 +229,8 @@ const I18N = {
     yPerMonthCount: 'Times done per month', yPerMonthRate: 'Completion rate per month',
     ySummaryGoal: (n, c, y) => `${n}: done ${c} time${c === 1 ? '' : 's'} in ${y}.`, ySummarySessions: (n, c, y) => `${n}: ${c} session${c === 1 ? '' : 's'} in ${y}.`,
     ySummaryAll: (c, y) => `${c} day${c === 1 ? '' : 's'} at 100% in ${y}.`,
-    dragGoal: 'Drag to move', timerStart: 'Start timer', timerStop: 'Stop and add the time', timerAdded: (m, n) => `+${m} min added to “${n}”.`,
+    dragGoal: 'Drag to move', startTimer: 'Start timer', timerStopShort: 'Stop', markDone: 'Mark as done', markNotDone: 'Mark as not done',
+    taskTimerDone: (n, d) => `${n}: ${d}. Marked as done.`, timerStart: 'Start timer', timerStop: 'Stop and add the time', timerAdded: (m, n) => `+${m} min added to “${n}”.`,
     repeat: 'Repeat', repeat_none: 'Never', repeat_daily: 'Every day', repeat_weekdays: 'Weekdays (Mon–Fri)', repeat_weekly: 'Every week',
     repeat_weeklyOn: (d) => `Every week (${d})`, deleteRecurring: (n) => `“${n}” repeats.\nDelete only this day, or the whole series?`,
     deleteThisDay: 'This day only', deleteSeries: 'Whole series',
@@ -266,9 +267,9 @@ const I18N = {
     addedFromToday: 'Objectif ajouté. Il compte à partir d’aujourd’hui.',
     addedFromDay: (d) => `Objectif ajouté. Il compte à partir du ${d.charAt(0).toLowerCase() + d.slice(1)}.`,
     startDate: 'Commence le', startDateDesc: 'L’objectif compte à partir de ce jour. Choisissez une date passée pour rattraper des jours oubliés.',
-    goalDeleted: 'Objectif supprimé. L’historique est conservé.',
-    confirmDeleteGoal: (n) => `Supprimer « ${n} » ?\nIl disparaît à partir d’aujourd’hui. L’historique et les statistiques passés sont conservés.`,
-    confirmDeleteMoment: (n, c) => (c ? `Supprimer le moment « ${n} » ?\nSes ${c} objectif(s) seront archivés. L’historique est conservé.` : `Supprimer le moment « ${n} » ?`),
+    goalDeleted: 'Objectif supprimé.',
+    confirmDeleteGoal: (n) => `Supprimer « ${n} » ?\nIl disparaît de tous les jours, passés compris, et ne compte plus dans tes pourcentages.`,
+    confirmDeleteMoment: (n, c) => (c ? `Supprimer le moment « ${n} » ?\nSes ${c} objectif(s) seront aussi supprimés.` : `Supprimer le moment « ${n} » ?`),
     delete: 'Supprimer',
     note: 'Note', notePlaceholder: 'Courte note sur la journée',
     perWeek: (x) => `${x}× par semaine`, thisWeek: (d, x) => `${d}/${x} cette semaine`,
@@ -344,7 +345,8 @@ const I18N = {
     yPerMonthCount: 'Nombre de fois par mois', yPerMonthRate: 'Taux de réalisation par mois',
     ySummaryGoal: (n, c, y) => `${n} : fait ${c} fois en ${y}.`, ySummarySessions: (n, c, y) => `${n} : ${c} séance${c > 1 ? 's' : ''} en ${y}.`,
     ySummaryAll: (c, y) => `${c} jour${c > 1 ? 's' : ''} à 100 % en ${y}.`,
-    dragGoal: 'Glisser pour déplacer', timerStart: 'Lancer le chrono', timerStop: 'Arrêter et ajouter le temps', timerAdded: (m, n) => `+${m} min ajoutées à « ${n} ».`,
+    dragGoal: 'Glisser pour déplacer', startTimer: 'Démarrer le minuteur', timerStopShort: 'Arrêter', markDone: 'Marquer comme fait', markNotDone: 'Marquer comme non fait',
+    taskTimerDone: (n, d) => `${n} : ${d}. Tâche marquée comme faite.`, timerStart: 'Lancer le chrono', timerStop: 'Arrêter et ajouter le temps', timerAdded: (m, n) => `+${m} min ajoutées à « ${n} ».`,
     repeat: 'Répéter', repeat_none: 'Jamais', repeat_daily: 'Chaque jour', repeat_weekdays: 'En semaine (lun–ven)', repeat_weekly: 'Chaque semaine',
     repeat_weeklyOn: (d) => `Chaque semaine (${d})`, deleteRecurring: (n) => `« ${n} » se répète.\nSupprimer seulement ce jour, ou toute la série ?`,
     deleteThisDay: 'Ce jour seulement', deleteSeries: 'Toute la série',
@@ -603,11 +605,14 @@ const liveGoalsOf = (momentId) => state.goals.filter((g) => !g.archived_at && g.
 const isWeekly = (g) => !!g.fois_semaine;
 const isNumber = (g) => g.type === 'number' && g.cible > 0;
 
-/** L'objectif existe-t-il ce jour-là (créé, pas encore archivé) ? */
+/**
+ * L'objectif existe-t-il ce jour-là ? Il doit être créé à cette date et ne pas être
+ * supprimé : un objectif supprimé disparaît de tous les jours, passés compris,
+ * pour ne plus fausser les pourcentages.
+ */
 function goalExists(g, day) {
-  if (tsToDk(g.created_at) > day) return false;
-  if (g.archived_at && tsToDk(g.archived_at) <= day) return false;
-  return true;
+  if (g.archived_at) return false;
+  return tsToDk(g.created_at) <= day;
 }
 
 /** Jour prévu par les « jours précis » (ou tous les jours). */
@@ -853,7 +858,7 @@ function renameGoal(id, nom) {
   updateGoal(id, GYM_RE.test(nom) && !GYM_RE.test(g.nom) ? { nom, repos: true } : { nom });
 }
 
-/** Suppression = archivage : l'historique reste intact. */
+/** Suppression : l'objectif est archivé et ne compte plus nulle part, jours passés compris. */
 async function deleteGoal(id) {
   const g = findGoal(id);
   if (!g) return false;
@@ -1352,6 +1357,7 @@ function render(opts = {}) {
   renderCalendar();
   renderStats();
   renderYear();
+  renderTimerBar();
   if (ui.goalSheet && $('#dlg-goal').open) renderGoalSheet();
   if (!opts.background && $('#dlg-settings').open) renderSettings();
 }
@@ -1656,20 +1662,86 @@ function startTimer(goalId) {
   if (state.meta.timer) stopTimer(); // un seul chrono à la fois
   state.meta.timer = { goalId, day: todayKey(), start: Date.now() };
   saveState();
-  renderToday();
+  render();
 }
 
-/** Arrête le chrono et ajoute les minutes écoulées (arrondies) à la valeur du jour. */
+/** Chrono d'une tâche de l'agenda (toucher l'événement → Démarrer le minuteur). */
+function startTaskTimer(taskId, day) {
+  if (state.meta.timer) stopTimer();
+  state.meta.timer = { taskId, day, start: Date.now() };
+  saveState();
+  render();
+}
+
+/** Durée lisible : « 45 min », « 1 h 05 ». */
+const fmtDuration = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${pad(m % 60)}`; };
+
+/**
+ * Arrête le chrono. Objectif chiffré : les minutes s'ajoutent à la valeur du jour.
+ * Tâche : elle est marquée comme faite et la durée s'affiche.
+ */
 function stopTimer() {
   const tm = state.meta.timer;
   if (!tm) return;
   state.meta.timer = null;
+  const elapsed = Date.now() - tm.start;
+  if (tm.taskId) {
+    const x = state.tasks.find((k) => k.id === tm.taskId);
+    if (x) {
+      const done = x.repetition ? (x.dates_faites || []).includes(tm.day) : x.done;
+      if (!done) toggleTask(x.id, tm.day); else { saveState(); render(); }
+      toast(t('taskTimerDone', x.titre, fmtDuration(elapsed)));
+    } else { saveState(); render(); }
+    return;
+  }
   const g = findGoal(tm.goalId);
-  const minutes = Math.round((Date.now() - tm.start) / 60000);
+  const minutes = Math.round(elapsed / 60000);
   if (g && minutes > 0) {
     setValue(g.id, tm.day, valueOf(g, tm.day) + minutes);
     toast(t('timerAdded', minutes, g.nom));
-  } else { saveState(); renderToday(); }
+  } else { saveState(); render(); }
+}
+
+/** Barre du chrono en cours (visible sur tous les onglets). */
+function renderTimerBar() {
+  let bar = $('#timer-bar');
+  const tm = state.meta.timer;
+  const name = tm ? (tm.taskId ? state.tasks.find((k) => k.id === tm.taskId)?.titre : findGoal(tm.goalId)?.nom) : null;
+  if (!tm || !name) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'timer-bar'; document.body.appendChild(bar); }
+  bar.innerHTML = `<span class="tb-dot"></span><span class="tb-name">${esc(name)}</span>
+    <span class="timer-elapsed tnum" data-start="${tm.start}">${fmtClock(Date.now() - tm.start)}</span>
+    <button class="btn btn-sm" data-action="timer-stop">${ICON.stop}${t('timerStopShort')}</button>`;
+}
+
+/* ---------- Panneau d'une tâche (toucher un événement de l'agenda) ---------- */
+function openTaskSheet(id, day) {
+  const x = state.tasks.find((k) => k.id === id);
+  if (!x) return;
+  let dlg = $('#dlg-task');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'dlg-task'; dlg.className = 'sheet sheet-small';
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+  const done = x.repetition ? (x.dates_faites || []).includes(day) : x.done;
+  const tm = state.meta.timer;
+  const running = tm && tm.taskId === id;
+  const range = x.heure ? `${x.heure}${x.heure_fin ? `–${x.heure_fin}` : ''}` : '';
+  dlg.innerHTML = `<div class="sheet-inner task-sheet">
+    <div class="sheet-head"><h2>${esc(x.titre)}</h2>
+      <button class="icon-btn" data-action="close-task-sheet" aria-label="${t('close')}">${ICON.close}</button></div>
+    <p class="muted small tnum">${esc(formatLongDate(day))}${range ? ` · ${esc(range)}` : ''}${x.repetition ? ` · ${t('repeat_' + x.repetition)}` : ''}</p>
+    <div class="choice-list">
+      ${running
+        ? `<button class="btn btn-primary" data-action="sheet-timer-stop">${ICON.stop}${t('timerStopShort')} · <span class="timer-elapsed tnum" data-start="${tm.start}">${fmtClock(Date.now() - tm.start)}</span></button>`
+        : `<button class="btn btn-primary" data-action="sheet-timer-start" data-id="${id}" data-day="${day}">${ICON.play}${t('startTimer')}</button>`}
+      <button class="btn" data-action="sheet-task-toggle" data-id="${id}" data-day="${day}">${ICON.check}${done ? t('markNotDone') : t('markDone')}</button>
+      <button class="btn btn-danger" data-action="sheet-task-delete" data-id="${id}" data-day="${day}">${ICON.trash}${t('delete')}</button>
+    </div>
+  </div>`;
+  if (!dlg.open) dlg.showModal();
 }
 
 // Met à jour l'affichage du chrono chaque seconde (sans tout ré-afficher).
@@ -1856,7 +1928,7 @@ function renderStats() {
   }).join('');
 
   // Totaux cumulés des objectifs chiffrés
-  const numeric = state.goals.filter((g) => isNumber(g) && (allTimeTotal(g) > 0 || !g.archived_at));
+  const numeric = state.goals.filter((g) => isNumber(g) && !g.archived_at);
   const totals = numeric.map((g) => `<div class="total-row">
       <div class="goal-row-name">${esc(g.nom)}</div>
       <div class="total-vals tnum">
@@ -2281,12 +2353,10 @@ function renderTasksBlock(day) {
     ${list.length ? `<ul class="tasks">${list.map((x) => taskRow(x)).join('')}</ul>` : ''}
     <form class="task-form" data-form="add-task" data-day="${day}">
       <input class="input" name="titre" placeholder="${t('taskPlaceholder')}" maxlength="120" autocomplete="off" enterkeyhint="done">
-      <div class="task-times">
-        <label><span class="label">${t('startTime')}</span><input class="input time" name="heure" type="time"></label>
-        <label><span class="label">${t('endTime')}</span><input class="input time" name="fin" type="time"></label>
-        <button class="btn">${t('addTask')}</button>
-      </div>
-      <label class="task-repeat-field"><span class="label">${t('repeat')}</span>
+      <label class="tf-start"><span class="label">${t('startTime')}</span><input class="input time" name="heure" type="time"></label>
+      <label class="tf-end"><span class="label">${t('endTime')}</span><input class="input time" name="fin" type="time"></label>
+      <button class="btn tf-add">${t('addTask')}</button>
+      <label class="task-repeat-field tf-rep"><span class="label">${t('repeat')}</span>
         <select class="input" name="rep">
           <option value="">${t('repeat_none')}</option>
           <option value="daily">${t('repeat_daily')}</option>
@@ -2342,9 +2412,10 @@ function renderAgenda(day) {
   for (const e of timed) {
     const h = Math.max(top(e.end) - top(e.start), 22);
     const range = `${e.x.heure}${e.x.heure_fin ? `–${e.x.heure_fin}` : ''}`;
-    html += `<button class="ag-event ${e.x.done ? 'done' : ''} ${h < 34 ? 'short' : ''}" data-action="task-toggle" data-id="${e.x.id}" data-day="${day}"
+    const runningHere = state.meta.timer && state.meta.timer.taskId === e.x.id && state.meta.timer.day === day;
+    html += `<button class="ag-event ${e.x.done ? 'done' : ''} ${h < 34 ? 'short' : ''} ${runningHere ? 'running' : ''}" data-action="task-open" data-id="${e.x.id}" data-day="${day}"
       style="top:${top(e.start) + 1}px;height:${h - 2}px;--col:${e.col};--cols:${e.cols}" title="${esc(range)} · ${esc(e.x.titre)}" aria-pressed="${e.x.done}">
-      <span class="ag-time tnum">${esc(range)}</span><span class="ag-title">${esc(e.x.titre)}</span></button>`;
+      <span class="ag-time tnum">${esc(range)}</span><span class="ag-title">${esc(e.x.titre)}</span>${runningHere ? `<span class="ag-timer timer-elapsed tnum" data-start="${state.meta.timer.start}">${fmtClock(Date.now() - state.meta.timer.start)}</span>` : ''}</button>`;
   }
   // Ligne de l'heure actuelle
   if (day === todayKey()) {
@@ -2405,7 +2476,7 @@ function weekStats(start, until = todayKey()) {
     return { day, rate: st.total ? st.score / st.total : null, ...st };
   });
 
-  // Objectifs présents au moins un jour de la semaine (archivés compris s'ils ont compté).
+  // Objectifs présents au moins un jour de la semaine (hors objectifs supprimés).
   const goals = state.goals.filter((g) => days.some((d) => goalExists(g, d)))
     .sort((a, b) => (a.archived_at ? 1 : 0) - (b.archived_at ? 1 : 0)
       || (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
@@ -2629,10 +2700,27 @@ function goalDayStatus(g, day) {
   return f >= 1 - EPS ? 'done' : 'missed';
 }
 
+/** Options du menu « Objectif » du bilan annuel : rangées par moment, dans l'ordre de l'écran Jour. */
+function yearGoalOptions(goals, sel) {
+  const groups = new Map(); // moment_id → objectifs
+  for (const x of goals) {
+    const k = findMoment(x.moment_id) ? x.moment_id : '';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(x);
+  }
+  const order = [...sortedMoments().map((m) => m.id), ''];
+  return order.filter((k) => groups.has(k)).map((k) => {
+    const label = k ? findMoment(k).nom : t('noMoment');
+    const opts = groups.get(k).sort(byOrder)
+      .map((x) => `<option value="${x.id}" ${sel && sel.id === x.id ? 'selected' : ''}>${esc(x.nom)}</option>`).join('');
+    return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
+  }).join('');
+}
+
 /** Objectifs ayant existé au moins un jour dans l'année. */
 function goalsOfYear(y) {
   const first = `${y}-01-01`, last = `${y}-12-31`;
-  return state.goals.filter((g) => tsToDk(g.created_at) <= last && (!g.archived_at || tsToDk(g.archived_at) > first))
+  return state.goals.filter((g) => !g.archived_at && tsToDk(g.created_at) <= last)
     .sort((a, b) => (a.archived_at ? 1 : 0) - (b.archived_at ? 1 : 0)
       || (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
 }
@@ -2754,7 +2842,7 @@ function renderYear() {
       <label class="year-select"><span class="label">${t('yGoal')}</span>
         <select class="input" data-year-goal>
           <option value="all" ${!g ? 'selected' : ''}>${t('yAllGoals')}</option>
-          ${goals.map((x) => `<option value="${x.id}" ${g && g.id === x.id ? 'selected' : ''}>${esc(x.nom)}${x.archived_at ? ` (${t('archived')})` : ''}</option>`).join('')}
+          ${yearGoalOptions(goals, g)}
         </select>
       </label>
       <p class="year-summary">${esc(summary)}</p>
@@ -2859,6 +2947,12 @@ document.addEventListener('click', async (e) => {
     case 'next-year': ui.year++; renderYear(); break;
     case 'this-year': ui.year = new Date().getFullYear(); renderYear(); break;
     case 'timer-stop': stopTimer(); break;
+    case 'task-open': openTaskSheet(id, btn.dataset.day || ui.day); break;
+    case 'close-task-sheet': $('#dlg-task').close(); break;
+    case 'sheet-timer-start': $('#dlg-task').close(); startTaskTimer(id, btn.dataset.day); break;
+    case 'sheet-timer-stop': $('#dlg-task').close(); stopTimer(); break;
+    case 'sheet-task-toggle': $('#dlg-task').close(); toggleTask(id, btn.dataset.day); break;
+    case 'sheet-task-delete': $('#dlg-task').close(); deleteTask(id, btn.dataset.day); break;
     case 'set-repos': updateGoal(id, { repos: value === 'yes' }); break;
     case 'toggle-rest': toggleRest(id, ui.day); break;
     case 'set-freq': setFrequency(id, value); break;

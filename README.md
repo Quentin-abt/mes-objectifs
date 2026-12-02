@@ -16,7 +16,7 @@ Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée su
 - Fonctionne hors ligne ; synchronisation automatique au retour du réseau.
 
 ### Règles de calcul
-- Un objectif ne compte qu'à partir de sa date de création ; supprimé = archivé (historique conservé).
+- Un objectif ne compte qu'à partir de sa date de création ; un objectif supprimé disparaît de tous les jours, passés compris (il ne fausse plus les pourcentages).
 - Objectif chiffré : réalisé / cible, plafonné à 100 % (ex : 30 / 60 min = 50 %).
 - Objectifs « X fois par semaine » : mesurés à la semaine. Ils n'entrent pas dans le % du jour ni dans les séries, mais comptent dans le taux du mois (cible = X × jours éligibles / 7).
 - Jour excusé : exclu de toutes les statistiques, neutre pour les séries.
