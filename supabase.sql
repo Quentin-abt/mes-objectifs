@@ -232,3 +232,5 @@ revoke all on public.phrases from anon;
 
 -- Recharge le cache de schéma de l'API.
 notify pgrst, 'reload schema';
+
+alter table public.goals add column if not exists repos boolean not null default false;

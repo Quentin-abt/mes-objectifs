@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.9.0';
+const APP_VERSION = '3.9.1';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -142,6 +142,8 @@ const I18N = {
     addMoment: 'Add a moment', momentPlaceholder: 'Moment name (e.g. Afternoon)',
     hint: 'Arrows at the top or bottom of a list move the goal to the previous or next moment. Use the options menu for type and frequency.',
     addedFromToday: 'Goal added. It counts from today.',
+    addedFromDay: (d) => `Goal added. It counts from ${d}.`,
+    startDate: 'Starts on', startDateDesc: 'The goal counts from this day. Pick an earlier date to catch up on days you forgot.',
     goalDeleted: 'Goal deleted. History is kept.',
     confirmDeleteGoal: (n) => `Delete “${n}”?\nIt is removed from today onward. Past history and statistics are kept.`,
     confirmDeleteMoment: (n, c) => (c ? `Delete the moment “${n}”?\nIts ${c} goal(s) will be archived. History is kept.` : `Delete the moment “${n}”?`),
@@ -220,6 +222,8 @@ const I18N = {
     passwordTooShort: 'The password must be at least 6 characters.', wrongPassword: 'Wrong email or password. Has a password been set for this account?',
     verifying: 'Checking…', loginError: 'Sign-in failed.',
     linkUsed: 'This link has already been used or has expired. Request a new email and do not tap the link: long-press it, Copy Link, then paste it here. Or use the Password tab.',
+    restDay: 'Rest', restDayLong: 'Rest day', markRest: 'Mark as a rest day', cancelRest: 'Cancel rest day', cancelRestShort: 'Rest',
+    allowRest: 'Rest days allowed', allowRestDesc: 'Adds a “Rest” button to this goal in the Day view: on a rest day it does not count (no effect on the rate or the streak).', yes: 'Yes', no: 'No',
     agenda: 'Schedule', agendaHint: 'Tap an hour to add an event.', addAt: (h) => `Add an event at ${h}`, startTime: 'Start', endTime: 'End',
     dayComplete: 'Day complete', weekStrip: 'This week', under100: 'Under 100%', stNotDone: 'Not done',
     weekRateLabel: (n) => `Completion rate · week ${n}`, vsPrevWeek: (d) => `${d} pts vs previous week`, vsPrevWeekPartial: (d) => `${d} pts vs same days last week`, noPrevWeek: 'No data for the previous week',
@@ -251,6 +255,8 @@ const I18N = {
     addMoment: 'Ajouter un moment', momentPlaceholder: 'Nom du moment (ex : Après-midi)',
     hint: 'Les flèches en haut ou en bas d’une liste déplacent l’objectif vers le moment précédent ou suivant. Le menu d’options règle le type et la fréquence.',
     addedFromToday: 'Objectif ajouté. Il compte à partir d’aujourd’hui.',
+    addedFromDay: (d) => `Objectif ajouté. Il compte à partir du ${d.charAt(0).toLowerCase() + d.slice(1)}.`,
+    startDate: 'Commence le', startDateDesc: 'L’objectif compte à partir de ce jour. Choisissez une date passée pour rattraper des jours oubliés.',
     goalDeleted: 'Objectif supprimé. L’historique est conservé.',
     confirmDeleteGoal: (n) => `Supprimer « ${n} » ?\nIl disparaît à partir d’aujourd’hui. L’historique et les statistiques passés sont conservés.`,
     confirmDeleteMoment: (n, c) => (c ? `Supprimer le moment « ${n} » ?\nSes ${c} objectif(s) seront archivés. L’historique est conservé.` : `Supprimer le moment « ${n} » ?`),
@@ -322,6 +328,8 @@ const I18N = {
     passwordTooShort: 'Le mot de passe doit faire au moins 6 caractères.', wrongPassword: 'Email ou mot de passe incorrect. Un mot de passe a-t-il bien été défini pour ce compte ?',
     verifying: 'Vérification…', loginError: 'La connexion a échoué.',
     linkUsed: 'Ce lien a déjà été utilisé ou a expiré. Redemandez un email et ne touchez pas le lien : appui long, Copier le lien, puis collez-le ici. Ou utilisez l’onglet Mot de passe.',
+    restDay: 'Repos', restDayLong: 'Jour de repos', markRest: 'Marquer comme jour de repos', cancelRest: 'Annuler le jour de repos', cancelRestShort: 'Repos',
+    allowRest: 'Jour de repos possible', allowRestDesc: 'Ajoute un bouton « Repos » à cet objectif dans la vue Jour : un jour de repos ne compte pas (sans effet sur le taux ni sur la série).', yes: 'Oui', no: 'Non',
     agenda: 'Agenda', agendaHint: 'Touchez une heure pour ajouter un événement.', addAt: (h) => `Ajouter un événement à ${h}`, startTime: 'Début', endTime: 'Fin',
     dayComplete: 'Journée complète', weekStrip: 'Cette semaine', under100: 'Moins de 100 %', stNotDone: 'Pas fait',
     weekRateLabel: (n) => `Taux de réalisation · semaine ${n}`, vsPrevWeek: (d) => `${d} pts vs semaine précédente`, vsPrevWeekPartial: (d) => `${d} pts vs mêmes jours la semaine précédente`, noPrevWeek: 'Pas de données la semaine précédente',
@@ -432,6 +440,7 @@ function normGoal(g) {
     jours_actifs: Array.isArray(g.jours_actifs) && g.jours_actifs.length ? g.jours_actifs.map(Number) : null,
     fois_semaine: g.fois_semaine ? Number(g.fois_semaine) : null,
     module: g.module || null,
+    repos: !!g.repos, // « jour de repos » possible pour cet objectif (ex. salle de sport)
     created_at: g.created_at, archived_at: g.archived_at ?? null,
   };
 }
@@ -486,6 +495,19 @@ let state = loadState() || (syncConfigured() ? emptyState() : seedDefaults(empty
 /** Nom normalisé pour comparer (sans casse ni espaces superflus). */
 const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
+/** Active une fois « jour de repos possible » sur l'objectif de salle de sport. */
+function autoEnableRest() {
+  if (state.meta.restLinked || !state.goals.length) return;
+  state.meta.restLinked = true;
+  for (const g of state.goals) {
+    if (!g.archived_at && !g.repos && /(salle de sport|gym|sport|musculation|fitness)/i.test(g.nom)) {
+      g.repos = true;
+      queue('goals', 'upsert', g);
+    }
+  }
+  saveState();
+}
+
 /** Crée les objectifs par défaut si (et seulement si) il n'y a encore ni moment ni objectif. */
 function seedIfEmpty() {
   if (state.moments.length || state.goals.length) return false;
@@ -504,7 +526,9 @@ function queue(table, kind, row) {
 
 /** Enregistre une coche / valeur localement. */
 function setCheckLocal(date, goalId, checked, valeur) {
-  const v = valeur != null && Number(valeur) > 0 ? Number(valeur) : (checked ? true : null);
+  // valeur -1 = jour de repos pour cet objectif (stocké localement sous la forme 'rest')
+  const v = valeur === 'rest' || Number(valeur) === -1 ? 'rest'
+    : valeur != null && Number(valeur) > 0 ? Number(valeur) : (checked ? true : null);
   if (v != null) {
     (state.checks[date] ||= {})[goalId] = v;
   } else if (state.checks[date]) {
@@ -563,7 +587,9 @@ function goalExists(g, day) {
 const scheduledWeekday = (g, day) => !g.jours_actifs || g.jours_actifs.includes(isoWeekday(day));
 
 /** Compte dans le % du jour : existe, pas hebdomadaire, jour prévu. */
-const goalActiveOn = (g, day) => goalExists(g, day) && !isWeekly(g) && scheduledWeekday(g, day);
+const isRest = (g, day) => entryOf(day, g.id) === 'rest';
+/** Compte dans le % du jour : existe, pas hebdomadaire, jour prévu, pas un jour de repos. */
+const goalActiveOn = (g, day) => goalExists(g, day) && !isWeekly(g) && scheduledWeekday(g, day) && !isRest(g, day);
 
 /** Affiché dans l'écran du jour (les hebdomadaires sont visibles tous les jours). */
 const goalVisibleOn = (g, day) => goalExists(g, day) && (isWeekly(g) || scheduledWeekday(g, day));
@@ -580,7 +606,7 @@ function valueOf(g, day) {
 /** Part réalisée d'un objectif un jour donné, entre 0 et 1 (prorata pour les chiffrés). */
 function fracOf(g, day) {
   const v = entryOf(day, g.id);
-  if (v == null) return 0;
+  if (v == null || v === 'rest') return 0;
   if (isNumber(g)) return v === true ? 1 : Math.min(1, v / g.cible);
   return 1;
 }
@@ -658,7 +684,7 @@ function monthStats(y, m) {
         weekly.set(key, w);
         continue;
       }
-      if (!scheduledWeekday(g, day)) continue;
+      if (!scheduledWeekday(g, day) || isRest(g, day)) continue;
       any = true;
       const f = fracOf(g, day);
       score += f; possible++;
@@ -725,12 +751,21 @@ function streaks() {
 /* =====================================================================
    6. ACTIONS UTILISATEUR
    ===================================================================== */
+/** Valeur envoyée à la base pour une entrée locale (true, nombre ou 'rest'). */
+const entryValeur = (v) => (v === 'rest' ? -1 : typeof v === 'number' ? v : null);
+
 function queueCheck(day, g) {
   const v = entryOf(day, g.id);
-  queue('checks', 'upsert', {
-    date: day, goal_id: g.id, checked: v != null,
-    valeur: typeof v === 'number' ? v : null,
-  });
+  queue('checks', 'upsert', { date: day, goal_id: g.id, checked: v != null, valeur: entryValeur(v) });
+}
+
+/** Marque / démarque un jour de repos pour un objectif (ex. salle de sport). */
+function toggleRest(goalId, day) {
+  const g = findGoal(goalId);
+  if (!g) return;
+  setCheckLocal(day, g.id, false, entryOf(day, g.id) === 'rest' ? null : 'rest');
+  queueCheck(day, g);
+  commit();
 }
 
 /** Coche / décoche. Pour un objectif chiffré : bascule entre 0 et la cible. */
@@ -758,14 +793,18 @@ function addGoal(momentId, nom) {
   if (!nom) return;
   const list = liveGoalsOf(momentId);
   if (list.some((g) => normName(g.nom) === normName(nom))) { toast(t('alreadyExists', nom)); return; }
+  // Ajouté en regardant un jour passé : l'objectif compte à partir de ce jour-là
+  // (pratique pour rattraper un oubli). Sinon, à partir d'aujourd'hui.
+  const past = ui.day < todayKey();
   const g = normGoal({
     id: uuid(), moment_id: momentId, nom,
     ordre: list.length ? list[list.length - 1].ordre + 1 : 0,
-    created_at: new Date().toISOString(),
+    created_at: past ? parseDk(ui.day).toISOString() : new Date().toISOString(),
   });
   state.goals.push(g);
   queue('goals', 'upsert', g);
-  if (ui.day !== todayKey()) toast(t('addedFromToday'));
+  if (past) toast(t('addedFromDay', formatLongDate(ui.day)));
+  else if (ui.day > todayKey()) toast(t('addedFromToday'));
   commit();
 }
 
@@ -885,7 +924,7 @@ function updateDay(day, patch) {
 function exportData() {
   const checks = [];
   for (const [date, map] of Object.entries(state.checks)) {
-    for (const [goal_id, v] of Object.entries(map)) checks.push({ date, goal_id, checked: true, valeur: typeof v === 'number' ? v : null });
+    for (const [goal_id, v] of Object.entries(map)) checks.push({ date, goal_id, checked: true, valeur: entryValeur(v) });
   }
   checks.sort((a, b) => a.date.localeCompare(b.date));
   const days = Object.entries(state.days).map(([date, d]) => ({ date, ...d })).sort((a, b) => a.date.localeCompare(b.date));
@@ -970,7 +1009,8 @@ async function fetchAll(table, build) {
  */
 const SYNC_TABLES = [
   { name: 'moments', cols: ['id', 'nom', 'ordre'] },
-  { name: 'goals', cols: ['id', 'moment_id', 'nom', 'ordre', 'type', 'cible', 'unite', 'jours_actifs', 'fois_semaine', 'created_at', 'archived_at'], nullableFk: 'moment_id' },
+  // repos : colonne facultative (script SQL v7) ; sans elle, le réglage reste sur l'appareil.
+  { name: 'goals', cols: ['id', 'moment_id', 'nom', 'ordre', 'type', 'cible', 'unite', 'jours_actifs', 'fois_semaine', 'repos', 'created_at', 'archived_at'], nullableFk: 'moment_id', optionalCols: ['repos'] },
   { name: 'checks', cols: ['date', 'goal_id', 'checked', 'valeur'], conflict: 'user_id,date,goal_id' },
   { name: 'days', cols: ['date', 'excuse', 'raison', 'note'], conflict: 'user_id,date' },
   // heure_fin : colonne facultative (script SQL v6) ; sans elle, les tâches se synchronisent sans l'heure de fin.
@@ -1114,6 +1154,7 @@ async function syncNow() {
   try {
     await flushOutbox();
     applyRemote(await pullRemote());
+    autoEnableRest();
     state.meta.lastSync = Date.now();
     saveState();
     render({ background: true });
@@ -1133,7 +1174,7 @@ function queueSnapshot() {
   state.moments.forEach((m) => queue('moments', 'upsert', m));
   state.goals.forEach((g) => queue('goals', 'upsert', g));
   for (const [date, map] of Object.entries(state.checks)) {
-    for (const [goal_id, v] of Object.entries(map)) queue('checks', 'upsert', { date, goal_id, checked: true, valeur: typeof v === 'number' ? v : null });
+    for (const [goal_id, v] of Object.entries(map)) queue('checks', 'upsert', { date, goal_id, checked: true, valeur: entryValeur(v) });
   }
   for (const [date, d] of Object.entries(state.days)) queue('days', 'upsert', { date, ...d });
   for (const name of LIST_TABLES) state[name].forEach((x) => queue(name, 'upsert', x));
@@ -1159,7 +1200,7 @@ function mergeLocalIntoRemote(remote) {
   state.goals.filter((g) => !idMap.has(g.id)).forEach((g) => queue('goals', 'upsert', { ...g, moment_id: re(g.moment_id) }));
   // Données saisies : rattachées aux éléments conservés.
   for (const [date, map] of Object.entries(state.checks)) {
-    for (const [gid, v] of Object.entries(map)) queue('checks', 'upsert', { date, goal_id: re(gid), checked: true, valeur: typeof v === 'number' ? v : null });
+    for (const [gid, v] of Object.entries(map)) queue('checks', 'upsert', { date, goal_id: re(gid), checked: true, valeur: entryValeur(v) });
   }
   const remoteDays = new Set((remote.days || []).map((d) => d.date));
   for (const [date, d] of Object.entries(state.days)) if (!remoteDays.has(date)) queue('days', 'upsert', { date, ...d });
@@ -1199,6 +1240,7 @@ async function handleSession() {
       mergeLocalIntoRemote(remote);
     }
     applyRemote(remote); // serveur + opérations en attente ré-appliquées
+    autoEnableRest();
     state.meta.ownerId = uid;
     saveState();
     render({ background: true });
@@ -1340,6 +1382,7 @@ const ICON = {
   close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   refresh: svg('<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>', 1.75),
+  moon: svg('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>', 1.75),
   pause: svg('<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>', 1.75),
 };
 
@@ -1519,8 +1562,11 @@ function renderGoalRow(g, day) {
     </li>`;
   }
 
+  const rest = isRest(g, day);
+  const canRest = g.repos && !isWeekly(g) && visible;
   const metas = [];
-  if (isNumber(g)) metas.push(future ? `${t('target')} ${fmt(g.cible)}${g.unite ? ` ${g.unite}` : ''}` : t('valueOf', fmt(valueOf(g, day)), fmt(g.cible), g.unite || ''));
+  if (rest) metas.push(t('restDayLong'));
+  else if (isNumber(g)) metas.push(future ? `${t('target')} ${fmt(g.cible)}${g.unite ? ` ${g.unite}` : ''}` : t('valueOf', fmt(valueOf(g, day)), fmt(g.cible), g.unite || ''));
   if (isWeekly(g)) {
     const wp = weekProgress(g, day);
     metas.push(t('thisWeek', fmt(wp.done), wp.target));
@@ -1531,15 +1577,16 @@ function renderGoalRow(g, day) {
     ? `<span class="box ring-box ${done ? 'full' : ''}">${done ? ICON.check : ring(f * 100, 24, 3)}</span>`
     : `<span class="box">${ICON.check}</span>`;
 
-  return `<li class="goal ${done ? 'done' : ''} ${isNumber(g) ? 'numeric' : ''} ${future ? 'future' : ''}">
-    <button class="goal-check" data-action="toggle" data-id="${g.id}" role="checkbox" aria-checked="${done}" ${future ? 'disabled' : ''}>
-      ${box}
+  return `<li class="goal ${done ? 'done' : ''} ${isNumber(g) ? 'numeric' : ''} ${future ? 'future' : ''} ${rest ? 'rest' : ''}">
+    <button class="goal-check" data-action="toggle" data-id="${g.id}" role="checkbox" aria-checked="${done}" ${future || rest ? 'disabled' : ''}>
+      ${rest ? `<span class="box rest-box">${ICON.moon}</span>` : box}
       <span class="goal-text">
         <span class="goal-name">${esc(g.nom)}</span>
         ${metas.length ? `<span class="goal-meta">${esc(metas.join(' · '))}</span>` : ''}
       </span>
     </button>
-    ${isNumber(g) && !future ? `<label class="value-field">
+    ${canRest ? `<button class="rest-btn ${rest ? 'on' : ''}" data-action="toggle-rest" data-id="${g.id}" aria-pressed="${rest}" title="${rest ? t('cancelRest') : t('markRest')}">${ICON.moon}<span>${rest ? t('cancelRestShort') : t('restDay')}</span></button>` : ''}
+    ${isNumber(g) && !future && !rest ? `<label class="value-field">
       <input class="input value" type="number" inputmode="decimal" min="0" step="any" data-value-goal="${g.id}" value="${valueOf(g, day) || ''}" placeholder="0" aria-label="${t('value')} ${esc(g.nom)}">
       ${g.unite ? `<span>${esc(g.unite)}</span>` : ''}
     </label>` : ''}
@@ -1799,8 +1846,16 @@ function renderGoalSheet() {
       ${freq === 'weekly' ? `<div class="chips">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button class="chip tnum ${g.fois_semaine === n ? 'on' : ''}" data-action="set-times" data-id="${g.id}" data-value="${n}">${n}×</button>`).join('')}</div>` : ''}
     </div>
 
+    ${freq !== 'weekly' ? `<div class="field"><span class="label">${t('allowRest')}</span>
+      <div class="segmented">${seg('set-repos', 'no', g.repos ? 'yes' : 'no', 'no')}${seg('set-repos', 'yes', g.repos ? 'yes' : 'no', 'yes')}</div>
+      <p class="muted small">${t('allowRestDesc')}</p>
+    </div>` : ''}
 
-    <p class="muted small">${t('createdOn', esc(parseDk(tsToDk(g.created_at)).toLocaleDateString(t('locale'))))}</p>
+
+    <div class="field"><span class="label">${t('startDate')}</span>
+      <input class="input tnum start-date" type="date" data-goal-start="${g.id}" value="${tsToDk(g.created_at)}" max="${todayKey()}">
+      <p class="muted small">${t('startDateDesc')}</p>
+    </div>
     <div class="row-end">
       <button class="btn btn-danger" data-action="goal-delete" data-id="${g.id}">${ICON.trash}${t('delete')}</button>
       <button class="btn btn-primary" data-action="close-dialog">${t('ok')}</button>
@@ -2094,7 +2149,7 @@ function renderTasksBlock(day) {
 }
 
 /* ---------- Agenda de la journée ---------- */
-const AG_HOUR = 44; // hauteur d'une heure (px)
+const AG_HOUR = 30; // hauteur d'une heure (px) : 5 h – minuit tient d'un seul coup d'œil
 const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + (m || 0); };
 const fromMin = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 
@@ -2110,8 +2165,8 @@ function renderAgenda(day) {
     return { x, start, end, open: !x.heure_fin };
   }).sort((a, b) => a.start - b.start || b.end - a.end);
 
-  // Plage affichée : 7 h – 22 h, élargie si besoin.
-  let startH = 7, endH = 22;
+  // Plage affichée : 5 h – minuit (plus tôt seulement si un événement commence avant 5 h).
+  let startH = 5, endH = 24;
   for (const e of timed) { startH = Math.min(startH, Math.floor(e.start / 60)); endH = Math.max(endH, Math.ceil(e.end / 60)); }
   endH = Math.min(24, Math.max(endH, startH + 1));
   const top = (m) => ((m - startH * 60) / 60) * AG_HOUR;
@@ -2132,6 +2187,8 @@ function renderAgenda(day) {
     html += `<button class="ag-hour" data-action="ag-slot" data-time="${fromMin(h * 60)}" style="top:${top(h * 60)}px;height:${AG_HOUR}px" aria-label="${t('addAt', fromMin(h * 60))}">
       <span class="ag-label tnum">${fromMin(h * 60)}</span></button>`;
   }
+  // Repère de fin (minuit)
+  html += `<span class="ag-label ag-end tnum" style="top:${top(endH * 60) - 7}px">${fromMin(endH * 60)}</span>`;
   for (const e of timed) {
     const h = Math.max(top(e.end) - top(e.start), 22);
     const range = `${e.x.heure}${e.x.heure_fin ? `–${e.x.heure_fin}` : ''}`;
@@ -2210,6 +2267,7 @@ function weekStats(start, until = todayKey()) {
       if (scheduled && !isExcused(day)) plannedDays++;
       if (!scheduled) return 'off';
       if (isExcused(day)) return 'excused';
+      if (isRest(g, day)) { plannedDays--; return 'rest'; }
       if (day > today) return 'future';
       const f = fracOf(g, day);
       if (isNumber(g)) total += valueOf(g, day);
@@ -2350,7 +2408,7 @@ function renderWeek() {
   }).join('');
 
   // Par objectif
-  const cellTitle = { done: t('stDone'), partial: t('stPartial'), missed: t('stMissed'), excused: t('excused'), off: t('stOff'), future: t('future'), open: t('stOpen') };
+  const cellTitle = { rest: t('restDay'), done: t('stDone'), partial: t('stPartial'), missed: t('stMissed'), excused: t('excused'), off: t('stOff'), future: t('future'), open: t('stOpen') };
   const goalRows = ws.perGoal.map(({ g, cells, rate, doneCount, total, weekTarget }) => {
     const extras = [];
     if (isWeekly(g)) extras.push(`<span class="tnum">${fmt(doneCount)}/${g.fois_semaine}</span>`);
@@ -2387,6 +2445,7 @@ function renderWeek() {
         <div class="wg-legend">
           <span><i class="wg-cell c-done"></i>${t('stDone')}</span>
           <span><i class="wg-cell c-missed"></i>${t('stNotDone')}</span>
+          <span><i class="wg-cell c-rest"></i>${t('restDay')}</span>
           <span><i class="wg-cell c-excused"></i>${t('excused')}</span>
           <span><i class="wg-cell c-off"></i>${t('stOff')}</span>
         </div>
@@ -2474,6 +2533,8 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'set-type': setType(id, value); break;
+    case 'set-repos': updateGoal(id, { repos: value === 'yes' }); break;
+    case 'toggle-rest': toggleRest(id, ui.day); break;
     case 'set-freq': setFrequency(id, value); break;
     case 'set-times': updateGoal(id, { fois_semaine: Number(value), jours_actifs: null }); break;
     case 'days-toggle': toggleGoalDay(id, Number(btn.dataset.day)); break;
@@ -2575,6 +2636,12 @@ document.addEventListener('change', (e) => {
   else if (d.renameMoment) renameMoment(d.renameMoment, el.value);
   else if (d.goalMoment) placeGoal(d.goalMoment, el.value, Infinity);
   else if (d.valueGoal) setValue(d.valueGoal, ui.day, el.value);
+  else if (d.goalStart) {
+    // Date de début : un jour passé (ou aujourd'hui) pour rattraper des jours oubliés.
+    const v = el.value;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v <= todayKey()) updateGoal(d.goalStart, { created_at: parseDk(v).toISOString() });
+    else render();
+  }
   else if (d.goalCible) { const v = Number(String(el.value).replace(',', '.')); if (v > 0) updateGoal(d.goalCible, { cible: v }); else render(); }
   else if (d.goalUnite) updateGoal(d.goalUnite, { unite: el.value.trim() || null });
   else if (d.noteDay) {
@@ -2629,6 +2696,7 @@ window.addEventListener('online', () => { if (session) syncNow(); });
 window.addEventListener('offline', () => { if (session) setSyncStatus('offline', 'stOffline'); });
 
 /* ---------- Démarrage ---------- */
+autoEnableRest();
 // Page HTML ancienne (cache) : on ajoute les conteneurs qui manqueraient.
 for (const id of ['view-today', 'view-week', 'view-calendar', 'view-stats']) {
   if (!document.getElementById(id)) {
