@@ -6,6 +6,7 @@ Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée su
 - **Jour** : taux du jour (barre segmentée), bande de la semaine, objectifs par moment ; à droite (sur PC) : **tâches**, **agenda** de la journée (événements placés à leur heure, durée si heure de fin) et **note**. Couleur uniquement pour les jours à 100 %.
 - **Mois** : calendrier (clic sur un jour = ouvrir ce jour) et statistiques du mois côte à côte sur PC, l'un sous l'autre sur mobile.
 - **Aujourd'hui** : taux de réalisation du jour, objectifs à cocher ou **chiffrés** (valeur saisie, prorata), note du jour, **jour excusé** (maladie, voyage, repos…), flèches ← → pour corriger un jour passé.
+- **Jour de repos** (objectifs où c'est activé, ex. salle de sport) : bouton « Repos » dans la vue Jour ; ce jour-là l'objectif ne compte pas (ni dans le taux ni dans la série).
 - **Fréquences** : quotidien, jours précis de la semaine, ou **X fois par semaine** avec compteur hebdomadaire (2/3).
 - **Calendrier** : heatmap à une seule teinte (intensité = % réalisé), jours excusés hachurés, point = note. Un clic affiche le détail du jour et sa note.
 - **Statistiques** : taux du mois et écart avec le mois précédent (en points), séries, taux par jour de la semaine, détail par objectif, totaux cumulés des objectifs chiffrés.
@@ -53,6 +54,7 @@ Réglages (roue dentée) : thème **Clair** (par défaut), **Sombre** ou **Syst�
 | `supabase-migration-v4-doublons.sql` | Nettoyage des doublons + contraintes uniques |
 | `supabase-migration-v5-phrases.sql` | Table des phrases (fonction retirée, la table peut rester) |
 | `supabase-migration-v6-agenda.sql` | Heure de fin des événements (agenda) |
+| `supabase-migration-v7-repos.sql` | Réglage « jour de repos possible » par objectif |
 | `supabase-suppression-sport.sql` | Facultatif : supprime les tables de l'ancien module Sport |
 
 ---

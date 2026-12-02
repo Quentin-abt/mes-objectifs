@@ -875,3 +875,22 @@ body::before {
 .login-msg.ok { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
 .login-msg.info { color: var(--text-2); }
 dialog .toast { position: fixed; }
+
+/* ---------- v3.10 : jour de repos (salle de sport) ---------- */
+.rest-btn {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; margin-right: 12px;
+  height: 30px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 999px;
+  background: transparent; color: var(--muted); font-size: .76rem; font-weight: 500;
+  transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
+}
+.rest-btn svg { width: 14px; height: 14px; }
+.rest-btn:hover { color: var(--text); border-color: var(--muted); }
+.rest-btn.on { background: var(--surface-3); color: var(--text); border-color: var(--muted); }
+.goal.rest .goal-check { cursor: default; }
+.goal.rest .goal-check:hover { background: transparent; }
+.goal.rest .goal-name { color: var(--muted); }
+.goal-check .rest-box { border: 0; color: var(--muted); }
+.goal-check .rest-box svg { width: 18px; height: 18px; }
+.wg-cell.c-rest { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); position: relative; }
+.wg-cell.c-rest::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--muted); opacity: .6; }
+.wg-legend .wg-cell.c-rest::after { inset: 3px; }
