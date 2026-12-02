@@ -969,3 +969,23 @@ dialog .toast { position: fixed; }
 .drag-source { opacity: .35; }
 .drop-marker { list-style: none; height: 0; border-top: 2px solid var(--accent); margin: -1px 8px; }
 body:has(.drag-ghost) { user-select: none; cursor: grabbing; }
+
+/* ---------- v4.1 : minuteur depuis l'agenda ---------- */
+.task-sheet .choice-list .btn { gap: 8px; }
+.task-sheet .choice-list svg { width: 16px; height: 16px; }
+.ag-event.running { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ag-timer { font-size: .72rem; font-weight: 700; color: var(--accent-strong); margin-left: 6px; }
+#timer-bar {
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+  padding: 6px 6px 6px 14px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow-lg);
+}
+#timer-bar .tb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); flex-shrink: 0; animation: tb-blink 1.6s ease-in-out infinite; }
+@keyframes tb-blink { 50% { opacity: .3; } }
+#timer-bar .tb-name { font-weight: 600; font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42vw; }
+#timer-bar .timer-elapsed { font-weight: 700; color: var(--accent-strong); font-size: .92rem; }
+#timer-bar .btn { border-radius: 999px; }
+@media (min-width: 1024px) { #timer-bar { bottom: 20px; } }
+@media (prefers-reduced-motion: reduce) { #timer-bar .tb-dot { animation: none; } }

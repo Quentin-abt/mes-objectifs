@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '3.9.1';
+const APP_VERSION = '4.1.0';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -229,7 +229,8 @@ const I18N = {
     yPerMonthCount: 'Times done per month', yPerMonthRate: 'Completion rate per month',
     ySummaryGoal: (n, c, y) => `${n}: done ${c} time${c === 1 ? '' : 's'} in ${y}.`, ySummarySessions: (n, c, y) => `${n}: ${c} session${c === 1 ? '' : 's'} in ${y}.`,
     ySummaryAll: (c, y) => `${c} day${c === 1 ? '' : 's'} at 100% in ${y}.`,
-    dragGoal: 'Drag to move', timerStart: 'Start timer', timerStop: 'Stop and add the time', timerAdded: (m, n) => `+${m} min added to “${n}”.`,
+    dragGoal: 'Drag to move', startTimer: 'Start timer', timerStopShort: 'Stop', markDone: 'Mark as done', markNotDone: 'Mark as not done',
+    taskTimerDone: (n, d) => `${n}: ${d}. Marked as done.`, timerStart: 'Start timer', timerStop: 'Stop and add the time', timerAdded: (m, n) => `+${m} min added to “${n}”.`,
     repeat: 'Repeat', repeat_none: 'Never', repeat_daily: 'Every day', repeat_weekdays: 'Weekdays (Mon–Fri)', repeat_weekly: 'Every week',
     repeat_weeklyOn: (d) => `Every week (${d})`, deleteRecurring: (n) => `“${n}” repeats.\nDelete only this day, or the whole series?`,
     deleteThisDay: 'This day only', deleteSeries: 'Whole series',
@@ -344,7 +345,8 @@ const I18N = {
     yPerMonthCount: 'Nombre de fois par mois', yPerMonthRate: 'Taux de réalisation par mois',
     ySummaryGoal: (n, c, y) => `${n} : fait ${c} fois en ${y}.`, ySummarySessions: (n, c, y) => `${n} : ${c} séance${c > 1 ? 's' : ''} en ${y}.`,
     ySummaryAll: (c, y) => `${c} jour${c > 1 ? 's' : ''} à 100 % en ${y}.`,
-    dragGoal: 'Glisser pour déplacer', timerStart: 'Lancer le chrono', timerStop: 'Arrêter et ajouter le temps', timerAdded: (m, n) => `+${m} min ajoutées à « ${n} ».`,
+    dragGoal: 'Glisser pour déplacer', startTimer: 'Démarrer le minuteur', timerStopShort: 'Arrêter', markDone: 'Marquer comme fait', markNotDone: 'Marquer comme non fait',
+    taskTimerDone: (n, d) => `${n} : ${d}. Tâche marquée comme faite.`, timerStart: 'Lancer le chrono', timerStop: 'Arrêter et ajouter le temps', timerAdded: (m, n) => `+${m} min ajoutées à « ${n} ».`,
     repeat: 'Répéter', repeat_none: 'Jamais', repeat_daily: 'Chaque jour', repeat_weekdays: 'En semaine (lun–ven)', repeat_weekly: 'Chaque semaine',
     repeat_weeklyOn: (d) => `Chaque semaine (${d})`, deleteRecurring: (n) => `« ${n} » se répète.\nSupprimer seulement ce jour, ou toute la série ?`,
     deleteThisDay: 'Ce jour seulement', deleteSeries: 'Toute la série',
@@ -1352,6 +1354,7 @@ function render(opts = {}) {
   renderCalendar();
   renderStats();
   renderYear();
+  renderTimerBar();
   if (ui.goalSheet && $('#dlg-goal').open) renderGoalSheet();
   if (!opts.background && $('#dlg-settings').open) renderSettings();
 }
@@ -1656,20 +1659,86 @@ function startTimer(goalId) {
   if (state.meta.timer) stopTimer(); // un seul chrono à la fois
   state.meta.timer = { goalId, day: todayKey(), start: Date.now() };
   saveState();
-  renderToday();
+  render();
 }
 
-/** Arrête le chrono et ajoute les minutes écoulées (arrondies) à la valeur du jour. */
+/** Chrono d'une tâche de l'agenda (toucher l'événement → Démarrer le minuteur). */
+function startTaskTimer(taskId, day) {
+  if (state.meta.timer) stopTimer();
+  state.meta.timer = { taskId, day, start: Date.now() };
+  saveState();
+  render();
+}
+
+/** Durée lisible : « 45 min », « 1 h 05 ». */
+const fmtDuration = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${pad(m % 60)}`; };
+
+/**
+ * Arrête le chrono. Objectif chiffré : les minutes s'ajoutent à la valeur du jour.
+ * Tâche : elle est marquée comme faite et la durée s'affiche.
+ */
 function stopTimer() {
   const tm = state.meta.timer;
   if (!tm) return;
   state.meta.timer = null;
+  const elapsed = Date.now() - tm.start;
+  if (tm.taskId) {
+    const x = state.tasks.find((k) => k.id === tm.taskId);
+    if (x) {
+      const done = x.repetition ? (x.dates_faites || []).includes(tm.day) : x.done;
+      if (!done) toggleTask(x.id, tm.day); else { saveState(); render(); }
+      toast(t('taskTimerDone', x.titre, fmtDuration(elapsed)));
+    } else { saveState(); render(); }
+    return;
+  }
   const g = findGoal(tm.goalId);
-  const minutes = Math.round((Date.now() - tm.start) / 60000);
+  const minutes = Math.round(elapsed / 60000);
   if (g && minutes > 0) {
     setValue(g.id, tm.day, valueOf(g, tm.day) + minutes);
     toast(t('timerAdded', minutes, g.nom));
-  } else { saveState(); renderToday(); }
+  } else { saveState(); render(); }
+}
+
+/** Barre du chrono en cours (visible sur tous les onglets). */
+function renderTimerBar() {
+  let bar = $('#timer-bar');
+  const tm = state.meta.timer;
+  const name = tm ? (tm.taskId ? state.tasks.find((k) => k.id === tm.taskId)?.titre : findGoal(tm.goalId)?.nom) : null;
+  if (!tm || !name) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'timer-bar'; document.body.appendChild(bar); }
+  bar.innerHTML = `<span class="tb-dot"></span><span class="tb-name">${esc(name)}</span>
+    <span class="timer-elapsed tnum" data-start="${tm.start}">${fmtClock(Date.now() - tm.start)}</span>
+    <button class="btn btn-sm" data-action="timer-stop">${ICON.stop}${t('timerStopShort')}</button>`;
+}
+
+/* ---------- Panneau d'une tâche (toucher un événement de l'agenda) ---------- */
+function openTaskSheet(id, day) {
+  const x = state.tasks.find((k) => k.id === id);
+  if (!x) return;
+  let dlg = $('#dlg-task');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'dlg-task'; dlg.className = 'sheet sheet-small';
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+  const done = x.repetition ? (x.dates_faites || []).includes(day) : x.done;
+  const tm = state.meta.timer;
+  const running = tm && tm.taskId === id;
+  const range = x.heure ? `${x.heure}${x.heure_fin ? `–${x.heure_fin}` : ''}` : '';
+  dlg.innerHTML = `<div class="sheet-inner task-sheet">
+    <div class="sheet-head"><h2>${esc(x.titre)}</h2>
+      <button class="icon-btn" data-action="close-task-sheet" aria-label="${t('close')}">${ICON.close}</button></div>
+    <p class="muted small tnum">${esc(formatLongDate(day))}${range ? ` · ${esc(range)}` : ''}${x.repetition ? ` · ${t('repeat_' + x.repetition)}` : ''}</p>
+    <div class="choice-list">
+      ${running
+        ? `<button class="btn btn-primary" data-action="sheet-timer-stop">${ICON.stop}${t('timerStopShort')} · <span class="timer-elapsed tnum" data-start="${tm.start}">${fmtClock(Date.now() - tm.start)}</span></button>`
+        : `<button class="btn btn-primary" data-action="sheet-timer-start" data-id="${id}" data-day="${day}">${ICON.play}${t('startTimer')}</button>`}
+      <button class="btn" data-action="sheet-task-toggle" data-id="${id}" data-day="${day}">${ICON.check}${done ? t('markNotDone') : t('markDone')}</button>
+      <button class="btn btn-danger" data-action="sheet-task-delete" data-id="${id}" data-day="${day}">${ICON.trash}${t('delete')}</button>
+    </div>
+  </div>`;
+  if (!dlg.open) dlg.showModal();
 }
 
 // Met à jour l'affichage du chrono chaque seconde (sans tout ré-afficher).
@@ -2342,9 +2411,10 @@ function renderAgenda(day) {
   for (const e of timed) {
     const h = Math.max(top(e.end) - top(e.start), 22);
     const range = `${e.x.heure}${e.x.heure_fin ? `–${e.x.heure_fin}` : ''}`;
-    html += `<button class="ag-event ${e.x.done ? 'done' : ''} ${h < 34 ? 'short' : ''}" data-action="task-toggle" data-id="${e.x.id}" data-day="${day}"
+    const runningHere = state.meta.timer && state.meta.timer.taskId === e.x.id && state.meta.timer.day === day;
+    html += `<button class="ag-event ${e.x.done ? 'done' : ''} ${h < 34 ? 'short' : ''} ${runningHere ? 'running' : ''}" data-action="task-open" data-id="${e.x.id}" data-day="${day}"
       style="top:${top(e.start) + 1}px;height:${h - 2}px;--col:${e.col};--cols:${e.cols}" title="${esc(range)} · ${esc(e.x.titre)}" aria-pressed="${e.x.done}">
-      <span class="ag-time tnum">${esc(range)}</span><span class="ag-title">${esc(e.x.titre)}</span></button>`;
+      <span class="ag-time tnum">${esc(range)}</span><span class="ag-title">${esc(e.x.titre)}</span>${runningHere ? `<span class="ag-timer timer-elapsed tnum" data-start="${state.meta.timer.start}">${fmtClock(Date.now() - state.meta.timer.start)}</span>` : ''}</button>`;
   }
   // Ligne de l'heure actuelle
   if (day === todayKey()) {
@@ -2859,6 +2929,12 @@ document.addEventListener('click', async (e) => {
     case 'next-year': ui.year++; renderYear(); break;
     case 'this-year': ui.year = new Date().getFullYear(); renderYear(); break;
     case 'timer-stop': stopTimer(); break;
+    case 'task-open': openTaskSheet(id, btn.dataset.day || ui.day); break;
+    case 'close-task-sheet': $('#dlg-task').close(); break;
+    case 'sheet-timer-start': $('#dlg-task').close(); startTaskTimer(id, btn.dataset.day); break;
+    case 'sheet-timer-stop': $('#dlg-task').close(); stopTimer(); break;
+    case 'sheet-task-toggle': $('#dlg-task').close(); toggleTask(id, btn.dataset.day); break;
+    case 'sheet-task-delete': $('#dlg-task').close(); deleteTask(id, btn.dataset.day); break;
     case 'set-repos': updateGoal(id, { repos: value === 'yes' }); break;
     case 'toggle-rest': toggleRest(id, ui.day); break;
     case 'set-freq': setFrequency(id, value); break;
