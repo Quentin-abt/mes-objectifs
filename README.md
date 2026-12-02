@@ -2,8 +2,10 @@
 
 Outil de suivi d'objectifs quotidiens. PWA en HTML/CSS/JS vanilla, hébergée sur GitHub Pages, synchronisée entre téléphone et PC avec Supabase.
 
-- **Navigation** : trois onglets **Jour / Semaine / Mois** (barre en bas sur mobile, en haut sur PC). L'app s'ouvre toujours sur **Jour**, à la date du jour.
+- **Navigation** : quatre onglets **Jour / Semaine / Mois / Année** (barre en bas sur mobile, en haut sur PC). L'app s'ouvre toujours sur **Jour**, à la date du jour.
 - **Jour** : taux du jour (barre segmentée), bande de la semaine, objectifs par moment ; à droite (sur PC) : **tâches**, **agenda** de la journée (événements placés à leur heure, durée si heure de fin) et **note**. Couleur uniquement pour les jours à 100 %.
+- **Année** : bilan de l'année pour tous les objectifs ou un seul (grille des jours, fois réalisé, taux, meilleure série, total chiffré, mois par mois).
+- **Tâches récurrentes** (chaque jour, en semaine, chaque semaine), **minuteur** pour les objectifs en minutes, **glisser-déposer** des objectifs (mode Modifier).
 - **Mois** : calendrier (clic sur un jour = ouvrir ce jour) et statistiques du mois côte à côte sur PC, l'un sous l'autre sur mobile.
 - **Aujourd'hui** : taux de réalisation du jour, objectifs à cocher ou **chiffrés** (valeur saisie, prorata), note du jour, **jour excusé** (maladie, voyage, repos…), flèches ← → pour corriger un jour passé.
 - **Jour de repos** (objectifs où c'est activé, ex. salle de sport) : bouton « Repos » dans la vue Jour ; ce jour-là l'objectif ne compte pas (ni dans le taux ni dans la série).
@@ -55,6 +57,8 @@ Réglages (roue dentée) : thème **Clair** (par défaut), **Sombre** ou **Syst�
 | `supabase-migration-v5-phrases.sql` | Table des phrases (fonction retirée, la table peut rester) |
 | `supabase-migration-v6-agenda.sql` | Heure de fin des événements (agenda) |
 | `supabase-migration-v7-repos.sql` | Réglage « jour de repos possible » par objectif |
+| `supabase-migration-v8-recurrence.sql` | Tâches récurrentes (+ rappels v6/v7) |
+| `widget/mes-objectifs-widget.js` | Widget iPhone (app Scriptable) |
 | `supabase-suppression-sport.sql` | Facultatif : supprime les tables de l'ancien module Sport |
 
 ---
@@ -138,6 +142,25 @@ Ouvrez d'abord l'adresse GitHub Pages dans le navigateur du téléphone.
 La session reste mémorisée sur chaque appareil : vous ne vous reconnecterez plus.
 
 ---
+
+## Widget iPhone (app Scriptable)
+
+Une app web ne peut pas créer de widget iOS ; on passe par **Scriptable** (gratuite, App Store).
+
+1. Installez **Scriptable** depuis l'App Store.
+2. Ouvrez-la → **+** (nouveau script) → collez tout le contenu de [`widget/mes-objectifs-widget.js`](widget/mes-objectifs-widget.js).
+3. En haut du script, remplacez `votre@email.com` et `votre-mot-de-passe` par votre email et votre mot de passe de l'app. Nommez le script « Mes Objectifs ».
+4. Touchez ▶ pour tester : un aperçu du widget s'affiche.
+5. Écran d'accueil → appui long → **+** → **Scriptable** → taille **petite** ou **moyenne** → **Ajouter**. Appui long sur le widget → **Modifier le widget** → **Script : Mes Objectifs**.
+
+Le widget affiche le % du jour, une barre de progression et (taille moyenne) les objectifs restants ; il se met à jour environ toutes les 15 minutes (fréquence décidée par iOS).
+
+## Notification du matin (iPhone, app Raccourcis)
+
+1. App **Raccourcis** → onglet **Automatisation** → **+** → **Heure de la journée** → **06:00**, **Tous les jours** → **Exécuter immédiatement** → **Suivant**.
+2. **Nouvelle automatisation vide** → **Ajouter une action** → **Afficher la notification** → saisissez le texte, par exemple :
+   *A good year starts with a good month, a good month starts with a good week, and a good week starts with a good day.*
+3. **OK**. La notification s'affichera chaque matin à 6 h sur l'écran verrouillé.
 
 ## Fonctionnement de la synchronisation
 
