@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '4.2.0';
+const APP_VERSION = '4.3.0';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -144,9 +144,9 @@ const I18N = {
     addedFromToday: 'Goal added. It counts from today.',
     addedFromDay: (d) => `Goal added. It counts from ${d}.`,
     startDate: 'Starts on', startDateDesc: 'The goal counts from this day. Pick an earlier date to catch up on days you forgot.',
-    goalDeleted: 'Goal deleted. History is kept.',
-    confirmDeleteGoal: (n) => `Delete “${n}”?\nIt is removed from today onward. Past history and statistics are kept.`,
-    confirmDeleteMoment: (n, c) => (c ? `Delete the moment “${n}”?\nIts ${c} goal(s) will be archived. History is kept.` : `Delete the moment “${n}”?`),
+    goalDeleted: 'Goal deleted.',
+    confirmDeleteGoal: (n) => `Delete “${n}”?\nIt is removed from every day, past days included, and no longer counts in your percentages.`,
+    confirmDeleteMoment: (n, c) => (c ? `Delete the moment “${n}”?\nIts ${c} goal(s) will be deleted too.` : `Delete the moment “${n}”?`),
     delete: 'Delete',
     note: 'Note', notePlaceholder: 'Short note about the day',
     perWeek: (x) => `${x}× per week`, thisWeek: (d, x) => `${d}/${x} this week`,
@@ -267,9 +267,9 @@ const I18N = {
     addedFromToday: 'Objectif ajouté. Il compte à partir d’aujourd’hui.',
     addedFromDay: (d) => `Objectif ajouté. Il compte à partir du ${d.charAt(0).toLowerCase() + d.slice(1)}.`,
     startDate: 'Commence le', startDateDesc: 'L’objectif compte à partir de ce jour. Choisissez une date passée pour rattraper des jours oubliés.',
-    goalDeleted: 'Objectif supprimé. L’historique est conservé.',
-    confirmDeleteGoal: (n) => `Supprimer « ${n} » ?\nIl disparaît à partir d’aujourd’hui. L’historique et les statistiques passés sont conservés.`,
-    confirmDeleteMoment: (n, c) => (c ? `Supprimer le moment « ${n} » ?\nSes ${c} objectif(s) seront archivés. L’historique est conservé.` : `Supprimer le moment « ${n} » ?`),
+    goalDeleted: 'Objectif supprimé.',
+    confirmDeleteGoal: (n) => `Supprimer « ${n} » ?\nIl disparaît de tous les jours, passés compris, et ne compte plus dans tes pourcentages.`,
+    confirmDeleteMoment: (n, c) => (c ? `Supprimer le moment « ${n} » ?\nSes ${c} objectif(s) seront aussi supprimés.` : `Supprimer le moment « ${n} » ?`),
     delete: 'Supprimer',
     note: 'Note', notePlaceholder: 'Courte note sur la journée',
     perWeek: (x) => `${x}× par semaine`, thisWeek: (d, x) => `${d}/${x} cette semaine`,
@@ -605,11 +605,14 @@ const liveGoalsOf = (momentId) => state.goals.filter((g) => !g.archived_at && g.
 const isWeekly = (g) => !!g.fois_semaine;
 const isNumber = (g) => g.type === 'number' && g.cible > 0;
 
-/** L'objectif existe-t-il ce jour-là (créé, pas encore archivé) ? */
+/**
+ * L'objectif existe-t-il ce jour-là ? Il doit être créé à cette date et ne pas être
+ * supprimé : un objectif supprimé disparaît de tous les jours, passés compris,
+ * pour ne plus fausser les pourcentages.
+ */
 function goalExists(g, day) {
-  if (tsToDk(g.created_at) > day) return false;
-  if (g.archived_at && tsToDk(g.archived_at) <= day) return false;
-  return true;
+  if (g.archived_at) return false;
+  return tsToDk(g.created_at) <= day;
 }
 
 /** Jour prévu par les « jours précis » (ou tous les jours). */
@@ -855,7 +858,7 @@ function renameGoal(id, nom) {
   updateGoal(id, GYM_RE.test(nom) && !GYM_RE.test(g.nom) ? { nom, repos: true } : { nom });
 }
 
-/** Suppression = archivage : l'historique reste intact. */
+/** Suppression : l'objectif est archivé et ne compte plus nulle part, jours passés compris. */
 async function deleteGoal(id) {
   const g = findGoal(id);
   if (!g) return false;
@@ -1925,7 +1928,7 @@ function renderStats() {
   }).join('');
 
   // Totaux cumulés des objectifs chiffrés
-  const numeric = state.goals.filter((g) => isNumber(g) && (allTimeTotal(g) > 0 || !g.archived_at));
+  const numeric = state.goals.filter((g) => isNumber(g) && !g.archived_at);
   const totals = numeric.map((g) => `<div class="total-row">
       <div class="goal-row-name">${esc(g.nom)}</div>
       <div class="total-vals tnum">
@@ -2473,7 +2476,7 @@ function weekStats(start, until = todayKey()) {
     return { day, rate: st.total ? st.score / st.total : null, ...st };
   });
 
-  // Objectifs présents au moins un jour de la semaine (archivés compris s'ils ont compté).
+  // Objectifs présents au moins un jour de la semaine (hors objectifs supprimés).
   const goals = state.goals.filter((g) => days.some((d) => goalExists(g, d)))
     .sort((a, b) => (a.archived_at ? 1 : 0) - (b.archived_at ? 1 : 0)
       || (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
@@ -2700,7 +2703,7 @@ function goalDayStatus(g, day) {
 /** Objectifs ayant existé au moins un jour dans l'année. */
 function goalsOfYear(y) {
   const first = `${y}-01-01`, last = `${y}-12-31`;
-  return state.goals.filter((g) => tsToDk(g.created_at) <= last && (!g.archived_at || tsToDk(g.archived_at) > first))
+  return state.goals.filter((g) => !g.archived_at && tsToDk(g.created_at) <= last)
     .sort((a, b) => (a.archived_at ? 1 : 0) - (b.archived_at ? 1 : 0)
       || (findMoment(a.moment_id)?.ordre ?? 99) - (findMoment(b.moment_id)?.ordre ?? 99) || a.ordre - b.ordre);
 }

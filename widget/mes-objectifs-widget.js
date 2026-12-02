@@ -36,7 +36,7 @@ function computeToday(goals, checks, days, today) {
   const sorted = [...goals].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
   for (const g of sorted) {
     if (dk(new Date(g.created_at)) > today) continue;
-    if (g.archived_at && dk(new Date(g.archived_at)) <= today) continue;
+    if (g.archived_at) continue; // objectif supprimé : ne compte plus
     if (g.fois_semaine) continue;
     if (Array.isArray(g.jours_actifs) && g.jours_actifs.length && !g.jours_actifs.map(Number).includes(isoWeekday(today))) continue;
     const c = byGoal.get(g.id);
