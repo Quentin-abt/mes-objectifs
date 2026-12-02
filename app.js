@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '4.3.2';
+const APP_VERSION = '4.3.3';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -205,7 +205,7 @@ const I18N = {
     tomorrow: 'Tomorrow', plannedDay: 'Planned',
     plannedGoals: (n) => `${n} goal${n === 1 ? '' : 's'} scheduled`,
     futureLocked: 'Future days can be planned but not checked.',
-    tasks: 'Tasks', addTask: 'Add', taskPlaceholder: 'Task (e.g. Appointment)', time: 'Time',
+    tasks: 'Tasks', addTaskTitle: 'Add a task', addTask: 'Add', taskPlaceholder: 'Task (e.g. Appointment)', time: 'Time',
     noTasks: 'No tasks', deleteTask: 'Delete task', tasksDone: (d, n) => `${d}/${n} done`,
     week: 'Week', weekNo: (n) => `Week ${n}`, currentWeek: 'Current week', addTaskShort: 'Task',
     theme: 'Theme', themeLight: 'Light', themeDark: 'Dark', themeSystem: 'System',
@@ -321,7 +321,7 @@ const I18N = {
     tomorrow: 'Demain', plannedDay: 'Prévu',
     plannedGoals: (n) => `${n} objectif${n > 1 ? 's' : ''} prévu${n > 1 ? 's' : ''}`,
     futureLocked: 'Les jours à venir se planifient mais ne se cochent pas.',
-    tasks: 'Tâches', addTask: 'Ajouter', taskPlaceholder: 'Tâche (ex : Rendez-vous)', time: 'Heure',
+    tasks: 'Tâches', addTaskTitle: 'Ajouter une tâche', addTask: 'Ajouter', taskPlaceholder: 'Tâche (ex : Rendez-vous)', time: 'Heure',
     noTasks: 'Aucune tâche', deleteTask: 'Supprimer la tâche', tasksDone: (d, n) => `${d}/${n} faites`,
     week: 'Semaine', weekNo: (n) => `Semaine ${n}`, currentWeek: 'Semaine en cours', addTaskShort: 'Tâche',
     theme: 'Thème', themeLight: 'Clair', themeDark: 'Sombre', themeSystem: 'Système',
@@ -2353,7 +2353,8 @@ function renderTasksBlock(day) {
   const done = list.filter((x) => x.done).length;
   return `<section class="block">
     <div class="block-head"><span class="label">${t('tasks')}</span>${list.length ? `<span class="muted small tnum">${t('tasksDone', done, list.length)}</span>` : ''}</div>
-    ${list.length ? `<ul class="tasks">${list.map((x) => taskRow(x)).join('')}</ul>` : ''}
+    ${list.length ? `<ul class="tasks">${list.map((x) => taskRow(x)).join('')}</ul>
+    <div class="block-head task-add-head"><span class="label">${t('addTaskTitle')}</span></div>` : ''}
     <form class="task-form" data-form="add-task" data-day="${day}">
       <input class="input" name="titre" placeholder="${t('taskPlaceholder')}" maxlength="120" autocomplete="off" enterkeyhint="done">
       <label class="tf-start"><span class="label">${t('startTime')}</span><input class="input time" name="heure" type="time"></label>

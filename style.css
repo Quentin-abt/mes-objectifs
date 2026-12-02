@@ -1049,3 +1049,8 @@ body:has(.drag-ghost) { user-select: none; cursor: grabbing; }
 /* ---------- v4.3.2 : le message ne passe plus sous la barre du chrono ---------- */
 body.has-timer > .toast { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 72px); }
 @media (min-width: 1024px) { body.has-timer > .toast { bottom: 80px; } }
+
+/* ---------- v4.3.3 : petit titre « Ajouter une tâche » sous la liste ---------- */
+.task-add-head { margin-top: 26px; }
+.task-add-head + .task-form { margin-top: 0; }
+@media (max-width: 1023px) { .task-add-head { margin-top: 30px; } }
