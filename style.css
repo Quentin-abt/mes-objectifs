@@ -901,3 +901,4 @@ dialog .toast { position: fixed; }
 .wg-cell.c-rest { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); position: relative; }
 .wg-cell.c-rest::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--muted); opacity: .6; }
 .wg-legend .wg-cell.c-rest::after { inset: 3px; }
+.start-date { max-width: 220px; }

@@ -142,6 +142,8 @@ const I18N = {
     addMoment: 'Add a moment', momentPlaceholder: 'Moment name (e.g. Afternoon)',
     hint: 'Arrows at the top or bottom of a list move the goal to the previous or next moment. Use the options menu for type and frequency.',
     addedFromToday: 'Goal added. It counts from today.',
+    addedFromDay: (d) => `Goal added. It counts from ${d}.`,
+    startDate: 'Starts on', startDateDesc: 'The goal counts from this day. Pick an earlier date to catch up on days you forgot.',
     goalDeleted: 'Goal deleted. History is kept.',
     confirmDeleteGoal: (n) => `Delete “${n}”?\nIt is removed from today onward. Past history and statistics are kept.`,
     confirmDeleteMoment: (n, c) => (c ? `Delete the moment “${n}”?\nIts ${c} goal(s) will be archived. History is kept.` : `Delete the moment “${n}”?`),
@@ -253,6 +255,8 @@ const I18N = {
     addMoment: 'Ajouter un moment', momentPlaceholder: 'Nom du moment (ex : Après-midi)',
     hint: 'Les flèches en haut ou en bas d’une liste déplacent l’objectif vers le moment précédent ou suivant. Le menu d’options règle le type et la fréquence.',
     addedFromToday: 'Objectif ajouté. Il compte à partir d’aujourd’hui.',
+    addedFromDay: (d) => `Objectif ajouté. Il compte à partir du ${d.charAt(0).toLowerCase() + d.slice(1)}.`,
+    startDate: 'Commence le', startDateDesc: 'L’objectif compte à partir de ce jour. Choisissez une date passée pour rattraper des jours oubliés.',
     goalDeleted: 'Objectif supprimé. L’historique est conservé.',
     confirmDeleteGoal: (n) => `Supprimer « ${n} » ?\nIl disparaît à partir d’aujourd’hui. L’historique et les statistiques passés sont conservés.`,
     confirmDeleteMoment: (n, c) => (c ? `Supprimer le moment « ${n} » ?\nSes ${c} objectif(s) seront archivés. L’historique est conservé.` : `Supprimer le moment « ${n} » ?`),
@@ -789,14 +793,18 @@ function addGoal(momentId, nom) {
   if (!nom) return;
   const list = liveGoalsOf(momentId);
   if (list.some((g) => normName(g.nom) === normName(nom))) { toast(t('alreadyExists', nom)); return; }
+  // Ajouté en regardant un jour passé : l'objectif compte à partir de ce jour-là
+  // (pratique pour rattraper un oubli). Sinon, à partir d'aujourd'hui.
+  const past = ui.day < todayKey();
   const g = normGoal({
     id: uuid(), moment_id: momentId, nom,
     ordre: list.length ? list[list.length - 1].ordre + 1 : 0,
-    created_at: new Date().toISOString(),
+    created_at: past ? parseDk(ui.day).toISOString() : new Date().toISOString(),
   });
   state.goals.push(g);
   queue('goals', 'upsert', g);
-  if (ui.day !== todayKey()) toast(t('addedFromToday'));
+  if (past) toast(t('addedFromDay', formatLongDate(ui.day)));
+  else if (ui.day > todayKey()) toast(t('addedFromToday'));
   commit();
 }
 
@@ -1844,7 +1852,10 @@ function renderGoalSheet() {
     </div>` : ''}
 
 
-    <p class="muted small">${t('createdOn', esc(parseDk(tsToDk(g.created_at)).toLocaleDateString(t('locale'))))}</p>
+    <div class="field"><span class="label">${t('startDate')}</span>
+      <input class="input tnum start-date" type="date" data-goal-start="${g.id}" value="${tsToDk(g.created_at)}" max="${todayKey()}">
+      <p class="muted small">${t('startDateDesc')}</p>
+    </div>
     <div class="row-end">
       <button class="btn btn-danger" data-action="goal-delete" data-id="${g.id}">${ICON.trash}${t('delete')}</button>
       <button class="btn btn-primary" data-action="close-dialog">${t('ok')}</button>
@@ -2625,6 +2636,12 @@ document.addEventListener('change', (e) => {
   else if (d.renameMoment) renameMoment(d.renameMoment, el.value);
   else if (d.goalMoment) placeGoal(d.goalMoment, el.value, Infinity);
   else if (d.valueGoal) setValue(d.valueGoal, ui.day, el.value);
+  else if (d.goalStart) {
+    // Date de début : un jour passé (ou aujourd'hui) pour rattraper des jours oubliés.
+    const v = el.value;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v <= todayKey()) updateGoal(d.goalStart, { created_at: parseDk(v).toISOString() });
+    else render();
+  }
   else if (d.goalCible) { const v = Number(String(el.value).replace(',', '.')); if (v > 0) updateGoal(d.goalCible, { cible: v }); else render(); }
   else if (d.goalUnite) updateGoal(d.goalUnite, { unite: el.value.trim() || null });
   else if (d.noteDay) {
