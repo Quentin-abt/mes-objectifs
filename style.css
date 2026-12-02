@@ -802,17 +802,15 @@ dialog.sheet.npng-dialog .sheet-inner { padding: 0; }
 .npng { font-size: 1.7rem; }
 
 /* ---------- v3.7 : agenda de la journée ---------- */
-.agenda-scroll { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); } /* toute la journée visible, sans défilement */
+.agenda-scroll { max-height: 460px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); scrollbar-width: thin; } /* l'agenda défile dans son cadre */
 .agenda { position: relative; margin: 6px 0; }
 .ag-hour {
   position: absolute; left: 0; right: 0; display: block; padding: 0; border: 0; background: transparent; text-align: left;
   border-top: 1px solid var(--border); cursor: copy;
   transition: background .15s var(--ease);
 }
-.ag-hour:first-child { border-top-color: transparent; }
 .ag-hour:hover { background: var(--surface-2); }
 .ag-label { position: absolute; left: 10px; top: -8px; padding: 0 4px; background: var(--surface); font-size: .7rem; color: var(--faint); }
-.ag-hour:first-child .ag-label { top: 2px; }
 .ag-event {
   --gutter: 58px;
   position: absolute; z-index: 1;
@@ -877,11 +875,13 @@ body::before {
 dialog .toast { position: fixed; }
 
 /* v3.9.1 : agenda compact (heures de 30 px) */
-.ag-label { top: -7px; font-size: .66rem; }
+.ag-label { top: -8px; font-size: .68rem; }
 .ag-event { padding: 2px 8px; font-size: .76rem; }
 .ag-event:not(.short) { gap: 0; }
 .ag-end { position: absolute; left: 10px; }
-.agenda { margin-bottom: 12px; }
+.agenda { margin: 14px 0 16px; } /* place pour les libellés 05:00 et 00:00 */
+.ag-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); pointer-events: none; }
+@media (max-width: 1023px) { .agenda-scroll { max-height: 400px; } }
 
 /* ---------- v3.10 : jour de repos (salle de sport) ---------- */
 .rest-btn {

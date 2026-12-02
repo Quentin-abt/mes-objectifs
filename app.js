@@ -2162,7 +2162,7 @@ function renderTasksBlock(day) {
 }
 
 /* ---------- Agenda de la journée ---------- */
-const AG_HOUR = 30; // hauteur d'une heure (px) : 5 h – minuit tient d'un seul coup d'œil
+const AG_HOUR = 44; // hauteur d'une heure (px) ; l'agenda défile dans son cadre
 const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + (m || 0); };
 const fromMin = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 
@@ -2201,7 +2201,7 @@ function renderAgenda(day) {
       <span class="ag-label tnum">${fromMin(h * 60)}</span></button>`;
   }
   // Repère de fin (minuit)
-  html += `<span class="ag-label ag-end tnum" style="top:${top(endH * 60) - 7}px">${fromMin(endH * 60)}</span>`;
+  html += `<div class="ag-line" style="top:${top(endH * 60)}px"></div><span class="ag-label ag-end tnum" style="top:${top(endH * 60) - 8}px">${fromMin(endH * 60)}</span>`;
   for (const e of timed) {
     const h = Math.max(top(e.end) - top(e.start), 22);
     const range = `${e.x.heure}${e.x.heure_fin ? `–${e.x.heure_fin}` : ''}`;
