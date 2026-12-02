@@ -495,17 +495,26 @@ let state = loadState() || (syncConfigured() ? emptyState() : seedDefaults(empty
 /** Nom normalisé pour comparer (sans casse ni espaces superflus). */
 const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
-/** Active une fois « jour de repos possible » sur l'objectif de salle de sport. */
+/** Noms d'objectifs de sport : le bouton « Repos » y est activé automatiquement. */
+const GYM_RE = /(salle de sport|gym|sport|musculation|fitness|muscu)/i;
+
+/**
+ * Active « jour de repos possible » sur les objectifs de sport, UNE fois par
+ * objectif (nouvel objectif, ou première apparition sur cet appareil). Si
+ * l'utilisateur choisit ensuite « Non », ce choix est respecté.
+ */
 function autoEnableRest() {
-  if (state.meta.restLinked || !state.goals.length) return;
-  state.meta.restLinked = true;
+  const seen = new Set(state.meta.restSeen || []);
+  let changed = false;
   for (const g of state.goals) {
-    if (!g.archived_at && !g.repos && /(salle de sport|gym|sport|musculation|fitness)/i.test(g.nom)) {
+    if (g.archived_at || seen.has(g.id)) continue;
+    seen.add(g.id); changed = true;
+    if (!g.repos && GYM_RE.test(g.nom)) {
       g.repos = true;
       queue('goals', 'upsert', g);
     }
   }
-  saveState();
+  if (changed) { state.meta.restSeen = [...seen]; saveState(); }
 }
 
 /** Crée les objectifs par défaut si (et seulement si) il n'y a encore ni moment ni objectif. */
@@ -800,7 +809,9 @@ function addGoal(momentId, nom) {
     id: uuid(), moment_id: momentId, nom,
     ordre: list.length ? list[list.length - 1].ordre + 1 : 0,
     created_at: past ? parseDk(ui.day).toISOString() : new Date().toISOString(),
+    repos: GYM_RE.test(nom), // bouton « Repos » d'office pour un objectif de sport
   });
+  state.meta.restSeen = [...(state.meta.restSeen || []), g.id];
   state.goals.push(g);
   queue('goals', 'upsert', g);
   if (past) toast(t('addedFromDay', formatLongDate(ui.day)));
@@ -818,8 +829,10 @@ function updateGoal(id, patch) {
 
 function renameGoal(id, nom) {
   nom = nom.trim();
-  if (nom && findGoal(id)?.nom !== nom) updateGoal(id, { nom });
-  else render();
+  const g = findGoal(id);
+  if (!nom || !g || g.nom === nom) { render(); return; }
+  // Renommé en objectif de sport : bouton « Repos » activé.
+  updateGoal(id, GYM_RE.test(nom) && !GYM_RE.test(g.nom) ? { nom, repos: true } : { nom });
 }
 
 /** Suppression = archivage : l'historique reste intact. */
