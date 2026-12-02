@@ -2559,7 +2559,8 @@ function renderWeek() {
 
   // Par objectif
   const cellTitle = { rest: t('restDay'), done: t('stDone'), partial: t('stPartial'), missed: t('stMissed'), excused: t('excused'), off: t('stOff'), future: t('future'), open: t('stOpen') };
-  const goalRows = ws.perGoal.map(({ g, cells, rate, doneCount, total, weekTarget }) => {
+  // Objectifs archivés (supprimés) masqués de la liste ; ils comptent toujours dans le taux de la semaine.
+  const goalRows = ws.perGoal.filter(({ g }) => !g.archived_at).map(({ g, cells, rate, doneCount, total, weekTarget }) => {
     const extras = [];
     if (isWeekly(g)) extras.push(`<span class="tnum">${fmt(doneCount)}/${g.fois_semaine}</span>`);
     if (isNumber(g)) extras.push(`<span class="tnum">${fmtWeekAmount(total, g.unite)} / ${fmtWeekAmount(weekTarget, g.unite)}</span>`);
