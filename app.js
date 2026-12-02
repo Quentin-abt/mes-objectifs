@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '4.3.1';
+const APP_VERSION = '4.3.2';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -1706,7 +1706,10 @@ function stopTimer() {
 function renderTimerBar() {
   let bar = $('#timer-bar');
   const tm = state.meta.timer;
-  const name = tm ? (tm.taskId ? state.tasks.find((k) => k.id === tm.taskId)?.titre : findGoal(tm.goalId)?.nom) : null;
+  const goal = tm && !tm.taskId ? findGoal(tm.goalId) : null;
+  const name = tm ? (tm.taskId ? state.tasks.find((k) => k.id === tm.taskId)?.titre : goal && !goal.archived_at ? goal.nom : null) : null;
+  if (tm && !name) { state.meta.timer = null; saveState(); }
+  document.body.classList.toggle('has-timer', !!(tm && name));
   if (!tm || !name) { if (bar) bar.remove(); return; }
   if (!bar) { bar = document.createElement('div'); bar.id = 'timer-bar'; document.body.appendChild(bar); }
   bar.innerHTML = `<span class="tb-dot"></span><span class="tb-name">${esc(name)}</span>
@@ -2503,7 +2506,9 @@ function weekStats(start, until = todayKey()) {
     }
     // Cible chiffrée de la semaine : cible × jours prévus (ou × X pour un hebdomadaire).
     const weekTarget = isNumber(g) ? g.cible * (isWeekly(g) ? g.fois_semaine : plannedDays) : null;
-    return { g, cells, rate: gp > EPS ? gs / gp : null, doneCount, total, weekTarget };
+    // Ligne d'un hebdomadaire : avancement réel sur la semaine (1 fois sur 3 → 33 %).
+    const rate = isWeekly(g) ? Math.min(1, doneCount / g.fois_semaine) : gp > EPS ? gs / gp : null;
+    return { g, cells, rate, doneCount, total, weekTarget };
   });
 
   return { days: perDay, score, possible, rate: possible > EPS ? score / possible : null, active, excused, perfect, perGoal };
@@ -2700,21 +2705,9 @@ function goalDayStatus(g, day) {
   return f >= 1 - EPS ? 'done' : 'missed';
 }
 
-/** Options du menu « Objectif » du bilan annuel : rangées par moment, dans l'ordre de l'écran Jour. */
+/** Options du menu « Objectif » du bilan annuel : une simple liste, dans l'ordre de l'écran Jour. */
 function yearGoalOptions(goals, sel) {
-  const groups = new Map(); // moment_id → objectifs
-  for (const x of goals) {
-    const k = findMoment(x.moment_id) ? x.moment_id : '';
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(x);
-  }
-  const order = [...sortedMoments().map((m) => m.id), ''];
-  return order.filter((k) => groups.has(k)).map((k) => {
-    const label = k ? findMoment(k).nom : t('noMoment');
-    const opts = groups.get(k).sort(byOrder)
-      .map((x) => `<option value="${x.id}" ${sel && sel.id === x.id ? 'selected' : ''}>${esc(x.nom)}</option>`).join('');
-    return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
-  }).join('');
+  return goals.map((x) => `<option value="${x.id}" ${sel && sel.id === x.id ? 'selected' : ''}>${esc(x.nom)}</option>`).join('');
 }
 
 /** Objectifs ayant existé au moins un jour dans l'année. */
@@ -2863,10 +2856,15 @@ function renderYear() {
       <h3 class="section-title">${g ? t('yPerMonthCount') : t('yPerMonthRate')}</h3>
       <div class="card"><div class="ym-cols">${cols}</div></div>
     </div>`;
-  // Grille positionnée sur le mois en cours
-  const sc = el.querySelector('.year-scroll');
-  const todayCell = el.querySelector('.yc.today');
-  if (sc) sc.scrollLeft = todayCell ? Math.max(0, todayCell.offsetLeft - sc.clientWidth / 2) : 0;
+  positionYearScroll();
+}
+
+/** Place la grille de l'année sur le mois en cours (à refaire quand l'onglet devient visible). */
+function positionYearScroll() {
+  const sc = $('#view-year .year-scroll');
+  if (!sc || !sc.clientWidth) return;
+  const todayCell = sc.querySelector('.yc.today');
+  sc.scrollLeft = todayCell ? Math.max(0, todayCell.offsetLeft - sc.clientWidth / 2) : 0;
 }
 
 /* =====================================================================
@@ -2890,6 +2888,7 @@ function setTab(tab) {
     b.setAttribute('aria-current', on ? 'page' : 'false');
   });
   window.scrollTo(0, 0);
+  if (tab === 'year') positionYearScroll();
 }
 
 function setDay(day) {
