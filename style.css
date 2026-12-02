@@ -989,3 +989,59 @@ body:has(.drag-ghost) { user-select: none; cursor: grabbing; }
 #timer-bar .btn { border-radius: 999px; }
 @media (min-width: 1024px) { #timer-bar { bottom: 20px; } }
 @media (prefers-reduced-motion: reduce) { #timer-bar .tb-dot { animation: none; } }
+
+/* ---------- v4.2 : formulaire de tâche + mise en page plus aérée sur téléphone ---------- */
+/* Formulaire : PC = titre / début · fin · Ajouter / répéter ; téléphone = Ajouter en bas */
+.task-form {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-areas: "titre titre titre" "start end add" "rep rep rep";
+  align-items: end;
+}
+.task-form > input[name=titre] { grid-area: titre; }
+.task-form .tf-start { grid-area: start; }
+.task-form .tf-end { grid-area: end; }
+.task-form .tf-add { grid-area: add; }
+.task-form .tf-rep { grid-area: rep; }
+.task-form .tf-start, .task-form .tf-end { display: grid; gap: 4px; min-width: 0; }
+.task-form .tf-start .label, .task-form .tf-end .label { font-size: .62rem; }
+.task-form .input.time { width: 100%; }
+
+@media (max-width: 1023px) {
+  /* Plus d'air partout */
+  .layout { padding-left: 18px; padding-right: 18px; }
+  .moment { margin-top: 30px; }
+  .moment-head { margin-bottom: 10px; }
+  .section-title { margin-top: 34px; margin-bottom: 12px; }
+  .goal-check { min-height: 64px; padding: 12px 16px; }
+  .goal-name { font-size: 1rem; }
+  .goal-meta { font-size: .8rem; }
+  .task-check { min-height: 54px; padding: 10px 16px; gap: 14px; }
+  .task-title { font-size: 1rem; }
+  .task-time { font-size: .84rem; }
+  .task-check .box { width: 20px; height: 20px; }
+  .summary { padding: 18px; }
+  .note-block { margin-top: 34px; }
+
+  /* Champs à 16 px : lisibles et sans zoom automatique sur iPhone */
+  .input:not(.value):not(.moment-name) { font-size: 16px; min-height: 48px; padding: 10px 14px; }
+  .input.value { font-size: 16px; }
+  .btn:not(.btn-sm) { min-height: 48px; font-size: .95rem; }
+
+  /* Formulaire de tâche : titre / début · fin / répéter / Ajouter (pleine largeur) */
+  .task-form {
+    gap: 12px; margin-top: 12px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "titre titre" "start end" "rep rep" "add add";
+  }
+  .task-form .tf-start .label, .task-form .tf-end .label, .task-repeat-field .label { font-size: .7rem; }
+  .task-form .tf-add { background: var(--text); border-color: var(--text); color: var(--surface); font-weight: 600; }
+  /* Heures : look iPhone propre (sans le style natif tassé), valeur à gauche, icône d'horloge */
+  .task-form .input.time {
+    -webkit-appearance: none; appearance: none; display: block;
+    text-align: left; line-height: 26px; padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a9099' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 13px center; background-size: 18px;
+  }
+  .task-form .input.time::-webkit-date-and-time-value { text-align: left; min-height: 26px; }
+  .task-form .input.time::-webkit-calendar-picker-indicator { opacity: 0; }
+}

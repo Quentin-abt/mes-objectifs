@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '4.1.0';
+const APP_VERSION = '4.2.0';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -2350,12 +2350,10 @@ function renderTasksBlock(day) {
     ${list.length ? `<ul class="tasks">${list.map((x) => taskRow(x)).join('')}</ul>` : ''}
     <form class="task-form" data-form="add-task" data-day="${day}">
       <input class="input" name="titre" placeholder="${t('taskPlaceholder')}" maxlength="120" autocomplete="off" enterkeyhint="done">
-      <div class="task-times">
-        <label><span class="label">${t('startTime')}</span><input class="input time" name="heure" type="time"></label>
-        <label><span class="label">${t('endTime')}</span><input class="input time" name="fin" type="time"></label>
-        <button class="btn">${t('addTask')}</button>
-      </div>
-      <label class="task-repeat-field"><span class="label">${t('repeat')}</span>
+      <label class="tf-start"><span class="label">${t('startTime')}</span><input class="input time" name="heure" type="time"></label>
+      <label class="tf-end"><span class="label">${t('endTime')}</span><input class="input time" name="fin" type="time"></label>
+      <button class="btn tf-add">${t('addTask')}</button>
+      <label class="task-repeat-field tf-rep"><span class="label">${t('repeat')}</span>
         <select class="input" name="rep">
           <option value="">${t('repeat_none')}</option>
           <option value="daily">${t('repeat_daily')}</option>
