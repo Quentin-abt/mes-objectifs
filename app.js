@@ -34,7 +34,7 @@
 const SUPABASE_URL = 'https://ypphvddlswynoaugexlu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FQWXmHmVMDis6zjrnm7ZPg_aHzxvdVa'; // clé publique (publishable)
 
-const APP_VERSION = '4.3.0';
+const APP_VERSION = '4.3.1';
 const STORE_KEY = 'mes-objectifs:v1';
 // Nouvelle clé : un ancien choix « English » mémorisé avec l'ancienne clé est ignoré,
 // l'interface repart donc en français ; seul un choix fait dans les réglages compte.
@@ -2700,6 +2700,23 @@ function goalDayStatus(g, day) {
   return f >= 1 - EPS ? 'done' : 'missed';
 }
 
+/** Options du menu « Objectif » du bilan annuel : rangées par moment, dans l'ordre de l'écran Jour. */
+function yearGoalOptions(goals, sel) {
+  const groups = new Map(); // moment_id → objectifs
+  for (const x of goals) {
+    const k = findMoment(x.moment_id) ? x.moment_id : '';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(x);
+  }
+  const order = [...sortedMoments().map((m) => m.id), ''];
+  return order.filter((k) => groups.has(k)).map((k) => {
+    const label = k ? findMoment(k).nom : t('noMoment');
+    const opts = groups.get(k).sort(byOrder)
+      .map((x) => `<option value="${x.id}" ${sel && sel.id === x.id ? 'selected' : ''}>${esc(x.nom)}</option>`).join('');
+    return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
+  }).join('');
+}
+
 /** Objectifs ayant existé au moins un jour dans l'année. */
 function goalsOfYear(y) {
   const first = `${y}-01-01`, last = `${y}-12-31`;
@@ -2825,7 +2842,7 @@ function renderYear() {
       <label class="year-select"><span class="label">${t('yGoal')}</span>
         <select class="input" data-year-goal>
           <option value="all" ${!g ? 'selected' : ''}>${t('yAllGoals')}</option>
-          ${goals.map((x) => `<option value="${x.id}" ${g && g.id === x.id ? 'selected' : ''}>${esc(x.nom)}${x.archived_at ? ` (${t('archived')})` : ''}</option>`).join('')}
+          ${yearGoalOptions(goals, g)}
         </select>
       </label>
       <p class="year-summary">${esc(summary)}</p>

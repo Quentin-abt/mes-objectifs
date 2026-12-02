@@ -7,7 +7,7 @@
    - Les appels à Supabase ne sont jamais mis en cache.
    Pensez à changer CACHE_VERSION quand vous modifiez l'app.
    ===================================================================== */
-const CACHE_VERSION = 'mes-objectifs-v30';
+const CACHE_VERSION = 'mes-objectifs-v31';
 const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js';
 const ASSETS = [
   './',
